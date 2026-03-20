@@ -1,0 +1,8 @@
+flask
+flask-socketio
+eventlet
+pandas
+numpy
+matplotlib
+reportlab
+openpyxl

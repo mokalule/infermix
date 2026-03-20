@@ -1,0 +1,75 @@
+name: build-desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "app/**"
+      - "dnamixture/**"
+      - "rust_ext/**"
+      - "desktop_launcher.py"
+      - "packaging/**"
+      - "requirements*.txt"
+      - ".github/workflows/build-desktop.yml"
+
+jobs:
+  desktop-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-13]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev
+
+      - name: Install WiX Toolset
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install wixtoolset --version=3.14.1 -y
+          $wixPath = "C:\Program Files (x86)\WiX Toolset v3.14\bin"
+          if (!(Test-Path $wixPath)) {
+            $wixPath = "C:\Program Files (x86)\WiX Toolset v3.11\bin"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $wixPath
+
+      - name: Install desktop build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-desktop.txt
+
+      - name: Build Rust extension into the build environment
+        run: |
+          cd rust_ext
+          maturin develop --release
+
+      - name: Build desktop bundle and native installer
+        run: python packaging/build_desktop.py --clean
+
+      - name: Upload packaged artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: infermix-${{ matrix.os }}
+          path: dist/artifacts/*
+          if-no-files-found: error

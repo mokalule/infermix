@@ -1,0 +1,454 @@
+TITLE
+InferMix: An Upload-Only Web Application for Forensic DNA Mixture Interpretation
+Using Deterministic Population Statistics and Rust-Backed Probabilistic Genotyping
+
+MANUSCRIPT TYPE
+Software Article / Application Note / Methods Paper
+
+AUTHORS
+Moses Kalule
+
+AFFILIATIONS
+[Institution, laboratory, or independent affiliation to be added by author]
+
+CORRESPONDING AUTHOR
+Moses Kalule
+[Email address and postal address to be added]
+
+RUNNING TITLE
+InferMix for DNA Mixture Interpretation
+
+SOFTWARE IDENTIFICATION
+Software name: InferMix
+Primary author and developer: Moses Kalule
+Software category: Web-based forensic DNA mixture interpretation application
+Interface layer: HTML, Bootstrap, JavaScript, and Socket.IO
+Application layer: Python with Flask and analytical orchestration modules
+Analytical backend: Compiled Rust extension module (dnamixture_rust)
+Primary analytical functions: deterministic population statistics, enhanced probabilistic
+genotyping, grid-based parameter evaluation, reference comparison, plotting, report generation,
+and deconvolution support
+Primary input policy: upload-only workflow for mixture tables, optional reference profiles, and
+user-supplied allele-frequency JSON files
+Primary output formats: structured JSON, PDF report, Excel export, plots, and deconvolution
+summaries
+
+ABSTRACT
+Forensic DNA mixture interpretation increasingly requires software systems that are transparent,
+analytically structured, and responsive enough to support routine laboratory review while still
+accommodating probabilistic workflows. This manuscript describes InferMix, a web-based DNA
+mixture interpretation application that combines a Python orchestration layer with a compiled Rust
+analytical backend. The system is designed for uploaded evidence rather than demonstration data and
+accepts mixture tables, optional reference profiles, and user-supplied allele-frequency JSON files.
+The application performs structured mixture assessment, deterministic population-statistical
+calculations, reference-to-mixture comparison, enhanced probabilistic genotyping, grid-based
+probabilistic exploration, visualization, deconvolution summaries, and report generation within a
+single interface.
+
+The software architecture separates user interaction, validation, and reporting from numerical
+computation. Flask and Socket.IO provide the web service and progress feedback, while compiled Rust
+components implement deterministic population statistics, grid evaluation, and the main
+probabilistic genotyping engine. The current implementation enforces a Rust-required execution path,
+eliminating legacy Python analytical fallbacks and making computational provenance explicit in the
+result payload. The system further adopts an upload-only policy for allele frequencies and reference
+profiles, avoiding internally synthesized data sources. When a submitted allele-frequency file does
+not support every locus in the evidence, the workflow now continues on loci with complete frequency
+support, explicitly reports excluded loci, and preserves the unsupported loci in the overall case
+record for transparency.
+
+InferMix produces structured JSON results, publication-quality plots, PDF reports, Excel
+exports, downloadable input templates, and an interactive progress display that exposes each major
+analysis stage. The application includes tests that verify backend availability, upload-only
+behavior, and partial-frequency handling. The software is presented as a practical interpretation
+environment for research and controlled laboratory deployment, with the important qualification that
+formal validation, laboratory-specific calibration, and accreditation review remain necessary before
+casework use.
+
+KEYWORDS
+forensic genetics; DNA mixture interpretation; probabilistic genotyping; Rust; Flask; web
+application; likelihood ratio; upload-only workflow; forensic software
+
+1. INTRODUCTION
+Interpretation of forensic DNA mixtures remains one of the most technically demanding activities in
+human identification. Mixtures often contain multiple contributors, locus-specific imbalance,
+possible dropout, stutter, drop-in events, and uncertainty arising from population frequencies and
+relatedness assumptions. Contemporary practice therefore benefits from software systems that do more
+than compute a single statistic. Investigators and laboratory scientists need tools that can ingest
+evidence in realistic formats, verify whether the submitted data are adequate for inference, expose
+the processing pathway, summarize the results in a courtroom-readable form, and still preserve
+enough structure for technical review and secondary analysis.
+
+Many existing mixture-analysis workflows are fragmented across scripts, spreadsheets, standalone
+probabilistic genotyping software, and manual report assembly. That fragmentation can complicate
+traceability, increase the risk of transcription error, and make it difficult to distinguish between
+descriptive evidence review and formally frequency-backed inference. A modern forensic application
+benefits from three design principles. First, the application should be evidence driven: uploaded
+data should determine the analysis, and the system should not silently manufacture absent frequency
+tables or substitute default references. Second, the application should be computationally explicit:
+the user should know which engine ran, which loci were used, what was skipped, and why. Third, the
+application should be operationally usable: the same platform should support data intake, progress
+tracking, analytical output, visualization, and report export.
+
+InferMix was developed to address those needs. The software implements a full-stack
+environment for DNA mixture interpretation in which the user uploads a mixture file, optionally
+uploads a reference profile, and supplies an allele-frequency JSON dataset. The application then
+performs deterministic mixture-scale statistics, enhanced probabilistic genotyping using a Rust
+backend, grid-based parameter exploration, reference comparison, deconvolution summaries, and final
+report generation. Importantly, the present implementation is no longer a hybrid with optional
+legacy analytical fallbacks; the analytical engines now require the compiled Rust backend, while
+Python remains responsible for orchestration, input normalization, web serving, and reporting.
+
+This manuscript describes the current implementation as a software system. The goal is not to claim
+that the repository alone constitutes a completed forensic validation package. Instead, the goal is
+to document the architecture, analytical workflow, safeguards, and practical capabilities of the
+application so that readers, reviewers, and laboratories can understand what the software does, how
+it is organized, and what additional validation work would still be required for accredited casework
+use.
+
+2. DESIGN OBJECTIVES
+The application was designed around a set of explicit operational objectives.
+
+First, all major inferences must be anchored to uploaded data. The software requires an uploaded
+allele-frequency file for analytical execution. It no longer falls back to internally generated
+frequencies or invents a suspect profile from the mixture when an independent reference has not been
+provided. This choice increases methodological discipline by making the provenance of frequencies and
+reference material visible and reviewable.
+
+Second, the system must support both deterministic and probabilistic workflows. Deterministic
+population-statistical outputs remain useful for mixture-scale descriptive interpretation and rapid
+screening, while probabilistic genotyping provides richer locus-level and contributor-level
+inference. InferMix therefore exposes both layers side by side rather than forcing a single
+mode of use.
+
+Third, the software must remain responsive in an interactive environment. Computationally intensive
+operations were therefore migrated into a compiled Rust extension, while Python handles file
+parsing, request management, JSON formatting, report assembly, and UI integration.
+
+Fourth, the application must be transparent about data exclusions. Real-world allele-frequency files
+may be incomplete or may contain empty loci. Rather than terminating the entire run whenever a
+single locus is unsupported, the current workflow retains loci with complete frequency support,
+excludes unsupported loci from frequency-backed calculations, and issues explicit warnings that
+describe what was skipped.
+
+Fifth, the application must be readable to end users who are not software developers. To support
+that goal, the interface includes template downloads, file-status indicators, progress stages,
+reference comparison summaries, case-conclusion text, visualization panels, and export functions for
+PDF and spreadsheet output.
+
+3. SYSTEM ARCHITECTURE
+3.1 Overall Structure
+InferMix uses a layered architecture with a browser-based frontend, a Python web service and
+analysis-orchestration layer, and a compiled Rust numerical backend. The principal web server is
+implemented in Flask with Socket.IO support for stepwise progress reporting. The server exposes
+endpoints for analysis, plot generation, report export, deconvolution, session save/load, mixture QC,
+template download, spreadsheet export, and health monitoring.
+
+At the center of the analytical layer is a Python class, DNAMixtureAnalyzer, which standardizes the
+mixture input, applies QC-aware filters, computes mixture descriptors, and coordinates calls to the
+population-statistical and probabilistic modules. The server assembles the final JSON object for the
+frontend and augments it with metadata such as file provenance, inference method labels, warnings,
+frequency-support summaries, and case-conclusion text.
+
+The numerical backend is packaged as a Rust library named dnamixture_rust. It is built as a Python
+extension module using PyO3 with an abi3 Python 3.9 interface. The Rust crate provides the
+computation-heavy routines needed by the application, including mixture-scale random-match
+probability calculations, observation preparation, grid evaluation, fragment-length calculation, and
+the full enhanced probabilistic genotyping fit routine.
+
+3.2 Web Layer
+The browser interface is a single-page workflow that accepts uploaded files, shows their status,
+offers template downloads, displays progress during execution, and organizes outputs into summary,
+PG, plots, and data tabs. Recent improvements to the results-data view avoid rendering the entire
+raw output object immediately, because probabilistic and grid outputs can become large enough to
+freeze the browser. The current implementation instead defers rendering of the raw-data panel until
+the Data tab is opened and then builds a display-safe preview with large structures truncated for
+screen viewing.
+
+3.3 Analytical Layer
+The analytical layer includes the following main Python modules:
+
+- mixture_analysis.py: orchestration of deterministic outputs, PG configuration, model selection,
+  reference handling, and result packaging.
+- frequency_utils.py: normalization and validation of uploaded allele-frequency JSON data, including
+  partial-support assessment and locus-exclusion summaries.
+- qc_policy.py: harmonization of QC and review flags for summary and PG-specific filtering.
+- population_models.py: deterministic population-statistical routines executed through the Rust
+  backend.
+- pg_engine.py: Python adapter for the Rust probabilistic genotyper.
+- pg_grid.py: Python adapter for Rust-based grid evaluation.
+- report_generator.py: PDF report assembly with formal disclosure styling and structured summary
+  tables.
+
+3.4 Rust Backend
+The Rust backend is loaded through rust_backend.py. The application checks whether the backend can be
+imported and whether the required features are present. If the backend is disabled or missing, the
+application raises an explicit error because the legacy Python analytical engines have been removed.
+This design ensures that published or deployed behavior corresponds to the compiled implementation
+rather than silently reverting to an older analytical path.
+
+4. INPUT MODEL AND DATA GOVERNANCE
+4.1 Evidence-Only Workflow
+The frontend explicitly presents the software as an evidence-only workflow. The user uploads the
+mixture file, may upload an independent reference profile, and must upload an allele-frequency JSON
+file. Template downloads are provided for the mixture, reference, and frequency inputs so users can
+prepare data in the expected schema without relying on preloaded examples.
+
+4.2 Accepted File Structures
+The mixture input is expected to contain columns equivalent to #Type, Locus, Allele, QC Flag,
+Proportion, and Coverage. The server normalizes header variants and converts proportions and
+coverages into standardized numeric forms. Reference inputs may be provided either in long form
+using an Allele column or in wide form using numbered allele columns such as Allele_1 and Allele_2.
+
+The allele-frequency file is expected to be a JSON object mapping loci to allele-frequency mappings.
+Frequency values are normalized by locus so that downstream routines operate on valid probability
+vectors. Non-numeric, negative, or structurally invalid entries are rejected.
+
+4.3 Upload-Only Frequency Policy
+An important current property of the application is that uploaded frequencies are required for
+frequency-backed interpretation. If no frequency file is provided, the API rejects the request.
+This policy prevents ambiguous provenance and makes the evidentiary basis of each run explicit.
+
+4.4 Partial Frequency Support
+The current implementation supports partial continuation when a submitted frequency file contains
+empty locus entries or omits some loci or alleles. The system identifies the subset of loci that
+have complete support for the uploaded evidence, excludes unsupported loci from frequency-dependent
+calculations, and records which loci were excluded, which loci were empty, and which alleles or loci
+were missing. This is especially useful for real datasets in which a user-supplied frequency table
+is incomplete but still contains enough information to analyze a meaningful subset of the evidence.
+
+5. QUALITY CONTROL AND DATA FILTERING
+The QC policy separates human-readable summary filtering from PG-specific filtering. Summary-visible
+flags include pass-like states and certain imbalance states, while PG-visible flags additionally
+include stutter-related annotations that may still be relevant to a probabilistic treatment. The
+application also recognizes analyst-review columns through a flexible alias system and translates
+review language into include or exclude decisions.
+
+This design allows the raw table, the summary table, and the PG engine to work from related but not
+identical views of the evidence. The QC policy is also recorded in the output so that reviewers can
+see how many rows were present in the raw input and how many remained after summary and PG filtering.
+
+6. ANALYTICAL METHODS
+6.1 Mixture Characterization
+Before frequency-backed inference begins, the analyzer evaluates the mixture table for simple
+mixture-detection cues and estimates a contributor ratio. Mixture loci are identified by exceeding a
+maximum allele count expected under a diploid single-source profile or by imbalance between the two
+highest alleles at a locus. Contributor-ratio estimation is based on locus-level major/minor
+proportion relationships and can be summarized as a median ratio.
+
+6.2 Deterministic Population Statistics
+The deterministic layer computes mixture-scale random-match probability (RMP), combined probability
+of inclusion (CPI), and a deterministic mixture-only proxy LR based on 1/RMP. These calculations are
+performed by the Rust backend after the mixture table and allele frequencies are normalized. The
+software is careful not to overstate the meaning of the deterministic LR. If an uploaded external
+reference is not paired with an enhanced PG LR, the deterministic output is reported as a
+mixture-level proxy rather than a reference-specific inclusion LR.
+
+The application also supports an alternate kinship-related defense model through a simple genotype
+prior adjustment. This permits the user to explore unrelated, sibling, and parent-child defense
+hypotheses at a descriptive level.
+
+6.3 Enhanced Probabilistic Genotyping
+The enhanced PG workflow uses a Bayesian NGS-style coverage model implemented in Rust. Inputs are
+converted into locus observations containing observed coverage vectors, allele-frequency vectors,
+stutter matrices, and fragment-length information. The configuration includes the number of
+contributors, MCMC iterations, burn-in, thinning, theta, stochastic seed, dropout/drop-in priors,
+stutter priors, degradation priors, and gamma-shape priors.
+
+The Rust engine returns posterior summaries including contributor weights, posterior genotypes,
+trace summaries, posterior inclusion estimates, coverage-fit statistics, and PG likelihood-ratio
+metrics when an independent reference profile is provided. The software supports both fixed-K runs
+and automatic contributor-model selection. When automatic selection is enabled, candidate K values
+are evaluated using an approximate BIC proxy derived from retained log-likelihood summaries and an
+approximate parameter count.
+
+6.4 Grid-Based Probabilistic Evaluation
+In addition to the MCMC-based enhanced PG workflow, the software includes a Rust-backed grid engine.
+This component evaluates a user-defined grid over stutter, dropout, drop-in, and degradation
+parameters for each locus. The resulting posterior surface can be summarized by locus, allowing the
+user to inspect plausible parameter combinations without relying exclusively on a single MCMC path.
+
+6.5 Reference Comparison and Case Conclusion
+The server builds a structured reference-comparison layer that is separate from, but related to,
+frequency-backed inference. For each locus, the application compares the uploaded reference alleles
+with the mixture alleles, records shared alleles, calculates match ratios, and classifies loci as
+fully represented, partially represented, not represented, or absent from the mixture. The case
+conclusion section then combines reference-overlap summaries with the available LR semantics to
+produce a cautious narrative statement.
+
+7. RESULT ASSEMBLY AND REPORTING
+7.1 Structured JSON Output
+The server formats the analysis into a stable JSON object containing top-level quantitative fields,
+reference-comparison summaries, case conclusions, contributor summaries, locus summaries, PG output,
+grid output, warnings, file provenance, and frequency-support metadata. This structured result
+object drives both the web interface and the export functions.
+
+7.2 Progress Tracking
+Progress is not limited to a generic percentage bar. The server emits stepwise progress events for
+initialization, mixture loading, reference processing, frequency loading, frequency validation,
+basic analysis, deterministic population statistics, enhanced PG, grid PG, and final result
+assembly. The frontend uses these events to render a stage list and recent-activity panel so that
+users can distinguish between a slow but healthy run and a failed or skipped component.
+
+7.3 Visualization
+The plotting subsystem generates allele bar plots, mixture curves, posterior histograms, coverage-fit
+plots, dropout curves, and locus-LR summaries through a plotting endpoint. The visual design uses a
+consistent color scheme and is integrated into the same analysis view so that graphical inspection
+does not require a separate environment.
+
+7.4 Deconvolution and Export
+The application supports deconvolution summaries that rank observed alleles and organize contributor
+genotype information when PG output is available. It also exports PDF reports and Excel files. The
+PDF generator is styled for formal disclosure and courtroom review, although the report itself
+explicitly warns that final submission should occur only after analyst review, technical review, and
+confirmation that the workflow has been validated under the laboratory's SOPs and quality system.
+
+8. COMPUTATIONAL BACKEND AND PERFORMANCE ORIENTATION
+The Rust crate is packaged as a cdylib and uses PyO3 for Python interoperability. Dependencies
+include rand, rand_distr, serde, serde_json, and statrs. The Rust module implements the numerical
+operations that would be least desirable to perform repeatedly in pure Python under a web workload,
+including observation preparation, random-match probability computation, grid evaluation, fragment
+length calculations, and the full probabilistic genotyping fit.
+
+This hybrid architecture provides two benefits. First, it allows the interface and reporting layer
+to remain flexible and readable in Python. Second, it concentrates numerical work in a compiled,
+type-safe implementation. For a publication-oriented description, the key point is not simply that
+the backend is "faster," but that the system architecture clearly separates orchestration from
+numerical inference and exposes backend availability as machine-readable metadata in the results.
+
+9. SOFTWARE SAFEGUARDS AND FAILURE HANDLING
+The application includes several safeguards that are relevant to publication and deployment.
+
+9.1 Rust Required
+The system refuses to proceed if the compiled Rust backend is unavailable. This avoids silent
+differences between development and production environments and reduces uncertainty about which code
+path actually produced the analysis.
+
+9.2 Frequency Validation
+The frequency layer validates JSON structure, numeric values, non-negativity, and per-locus
+normalization. When partial continuation is used, the software still makes the exclusions explicit.
+If no supported loci remain after validation, the API still fails rather than presenting an empty or
+misleading result.
+
+9.3 Browser-Safe Data Rendering
+The Data tab no longer renders the full raw result object immediately, because PG and grid outputs
+can become large. Instead, the UI now creates a preview intended for screen inspection while keeping
+the full object in memory for export workflows. This reduces the chance that the interface will
+freeze when a large analysis completes.
+
+9.4 Session Persistence and Templates
+The server can save and reload sessions, and it exposes downloadable templates for mixture,
+reference, and frequency files. These features reduce repetitive formatting errors and support a more
+standardized intake process.
+
+10. VALIDATION STATUS AND TESTING
+The repository includes automated tests that verify several important software properties.
+
+First, Rust backend tests confirm that the compiled backend is enabled and that population models,
+grid evaluation, and the PG engine execute through the compiled path. Second, upload-only tests
+verify that the API rejects runs that lack an uploaded frequency file. Third, tests verify that the
+system no longer derives a reference profile when none has been uploaded. Fourth, the current test
+suite verifies that incomplete or empty frequency entries no longer destroy the full analysis when
+other loci remain analyzable; instead, the application returns results for the supported loci and
+records warnings and exclusion metadata.
+
+These tests are useful software-regression checks, but they are not substitutes for a formal
+forensic validation. The repository does not itself establish laboratory-specific sensitivity,
+specificity, stochastic threshold calibration, inter-run reproducibility, analyst concordance,
+population-study adequacy, or admissibility across regulatory contexts. Those remain separate
+validation obligations.
+
+11. STANDARDS CONTEXT
+The built-in report generator includes several standards and guidance references relevant to forensic
+deployment, including SWGDAM interpretation guidelines for autosomal STR typing, SWGDAM guidance on
+probabilistic genotyping, reporting of likelihood ratios, PG validation, and DNA quality assurance
+standards. Their presence in the reporting code reinforces the intended operational context of the
+software: the application is structured for forensic interpretation and reporting, but it is not
+presented as exempt from formal laboratory governance.
+
+In a publication setting, this distinction is important. The manuscript can accurately present
+InferMix as a software implementation aligned with modern interpretive concepts and reporting
+structure, while still stating that accredited deployment requires conformance with the target
+laboratory's SOPs, quality manual, validation plan, and legal reporting requirements.
+
+12. LIMITATIONS
+Several limitations should be acknowledged explicitly.
+
+First, the software is a platform implementation, not a completed validation dossier. The presence
+of structured reports and probabilistic outputs should not be mistaken for full forensic readiness in
+every jurisdiction or laboratory environment.
+
+Second, deterministic population-statistical outputs are mixture-scale summaries and should not be
+misrepresented as fully reference-specific inclusion statistics unless the corresponding PG pathway
+provides such support.
+
+Third, the current application relies on user-supplied allele frequencies. This is methodologically
+desirable from a provenance standpoint, but it also means that frequency quality and population
+appropriateness remain external responsibilities.
+
+Fourth, while partial continuation for missing frequency support improves operational robustness, it
+also changes the effective locus set used for inference. The software reports this explicitly, but
+users must still interpret case significance in light of the reduced evidentiary support.
+
+Fifth, the interface now protects itself against very large raw-result rendering in the browser, but
+extremely large analytical payloads may still require careful export and review workflows rather than
+interactive inspection alone.
+
+13. FUTURE DIRECTIONS
+Several natural extensions follow from the present implementation.
+
+One direction is formal benchmarking across representative simulated and empirical mixture datasets,
+including runtime comparisons, concordance studies, and sensitivity analyses under varying dropout,
+drop-in, degradation, and contributor-number conditions. Another direction is expansion of
+population-management features, such as structured allele-frequency versioning and explicit support
+for multiple population panels with audit trails. A further direction is broader reproducibility
+support through containerized deployment, version-pinned analysis manifests, and stronger provenance
+capture for generated reports.
+
+The user interface could also be extended with full JSON download, configurable result views for
+technical versus managerial audiences, and richer reviewer workflows for analyst notes and sign-off.
+Finally, publication-quality evaluation would benefit from a dedicated validation manuscript that
+tests the software under a predeclared forensic validation protocol rather than solely describing the
+implementation.
+
+14. CONCLUSION
+InferMix is a full-stack forensic DNA mixture interpretation application that combines a
+Python web framework with a Rust analytical core. Its principal contributions are an upload-only
+evidence policy, explicit frequency-support validation, deterministic and probabilistic interpretation
+within a single interface, structured progress reporting, and integrated reporting/export features.
+The current implementation removes legacy Python analytical engines and requires the compiled Rust
+backend, thereby simplifying computational provenance. It also handles partial allele-frequency
+support more pragmatically by continuing on analyzable loci while transparently recording exclusions.
+
+From a publication standpoint, the software is best understood as a well-defined interpretive
+platform rather than a standalone proof of forensic validity. Its design shows how a modern
+laboratory-oriented application can unify intake, inference, visualization, and reporting while
+remaining explicit about data provenance, backend implementation, and current limitations. As such,
+InferMix provides a strong foundation for further benchmarking, formal validation, and
+laboratory adaptation.
+
+SOFTWARE AVAILABILITY STATEMENT
+The software described in this manuscript is implemented as a Flask- and Socket.IO-based web
+application with a PyO3 Rust extension backend. Deployment requires the compiled Rust module and the
+Python environment used by the application. Input templates for mixture, reference, and allele-
+frequency data are provided through the application interface. The software and manuscript draft are
+authored by Moses Kalule.
+
+ETHICS / DISCLAIMER
+This manuscript describes software behavior and implementation. It does not itself certify the
+software for legal admissibility, accredited casework deployment, or laboratory validation. Any
+forensic operational use should occur only after jurisdiction-specific, method-specific, and
+laboratory-specific validation and governance review.
+
+SELECTED STANDARDS AND GUIDANCE CONTEXT
+1. SWGDAM Interpretation Guidelines for Autosomal STR Typing by Forensic DNA Testing Laboratories.
+2. SWGDAM Guidelines for the Use of Probabilistic Genotyping with Autosomal STR Typing Results.
+3. SWGDAM Guidelines for Reporting Likelihood Ratios.
+4. SWGDAM Guidelines for the Validation of Probabilistic Genotyping Systems.
+5. Guidance Document for the Quality Assurance Standards for Forensic DNA Testing Laboratories.
+
+SUGGESTED NEXT EDITING STEPS BEFORE JOURNAL SUBMISSION
+1. Replace the author and affiliation placeholders.
+2. Adapt the heading style and abstract length to the target journal.
+3. Add real benchmarking or validation data if the target journal expects an evaluation section.
+4. Add formal references in the journal's citation format.
+5. Add screenshots or workflow figures if the journal accepts software illustrations.

@@ -1,0 +1,3440 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InferMix</title>
+    <link rel="icon" type="image/jpeg" href="/logo/20260320-073956.jpeg">
+    <link rel="apple-touch-icon" href="/logo/20260320-073956.jpeg">
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem("theme");
+            const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+            const theme = savedTheme === "dark" || savedTheme === "light"
+                ? savedTheme
+                : (prefersDark ? "dark" : "light");
+            document.documentElement.setAttribute("data-bs-theme", theme);
+        })();
+    </script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2E86AB;
+            --secondary: #A23B72;
+            --accent: #F18F01;
+            --success: #28A745;
+            --warning: #FFC107;
+            --danger: #DC3545;
+            --dark: #343A40;
+            --light: #F8F9FA;
+            --gray: #6C757D;
+            --body-bg: #F4F7FB;
+            --card-bg: #FFFFFF;
+            --text-color: #343A40;
+            --muted-text: #6C757D;
+            --border-color: rgba(52, 58, 64, 0.14);
+            --subtle-surface: rgba(46, 134, 171, 0.08);
+            --transition: all 0.3s ease;
+            color-scheme: light;
+        }
+
+        [data-bs-theme="dark"] {
+            --primary: #3DA2C7;
+            --secondary: #C44D8C;
+            --accent: #FF9F1C;
+            --success: #34CE57;
+            --warning: #FFD152;
+            --danger: #E74C3C;
+            --dark: #F8F9FA;
+            --light: #212529;
+            --gray: #ADB5BD;
+            --body-bg: #111821;
+            --card-bg: #1C2632;
+            --text-color: #E9ECEF;
+            --muted-text: #ADB5BD;
+            --border-color: rgba(233, 236, 239, 0.12);
+            --subtle-surface: rgba(61, 162, 199, 0.16);
+            color-scheme: dark;
+        }
+
+        body {
+            background-color: var(--body-bg, white);
+            color: var(--text-color, var(--dark));
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: var(--transition);
+            min-height: 100vh;
+        }
+
+        .navbar {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transition: var(--transition);
+        }
+
+        .navbar-brand {
+            gap: 0.55rem;
+        }
+
+        .brand-logo-frame {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.18rem 0.4rem;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.14);
+        }
+
+        .brand-logo-img {
+            display: block;
+            height: 38px;
+            width: auto;
+            max-width: min(42vw, 160px);
+            border-radius: 8px;
+        }
+
+        .card {
+            border: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            background-color: var(--card-bg, white);
+            color: var(--text-color, var(--dark));
+            transition: var(--transition);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            font-weight: 600;
+            border-bottom: none;
+            padding: 15px 20px;
+            transition: var(--transition);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            transition: var(--transition);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .btn-secondary {
+            background-color: var(--secondary);
+            border-color: var(--secondary);
+            transition: var(--transition);
+        }
+
+        .btn-warning {
+            background-color: var(--accent);
+            border-color: var(--accent);
+            color: white;
+            transition: var(--transition);
+        }
+
+        .progress-bar {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            transition: width 0.6s ease;
+        }
+
+        .alert-info {
+            background-color: rgba(46, 134, 171, 0.1);
+            border-color: var(--primary);
+            color: var(--text-color, var(--dark));
+        }
+
+        .table {
+            color: var(--text-color, var(--dark));
+        }
+
+        .table-hover tbody tr:hover {
+            background-color: rgba(46, 134, 171, 0.05);
+        }
+
+        .plot-container {
+            background: var(--card-bg, white);
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            transition: var(--transition);
+        }
+
+        .tab-pane {
+            padding: 20px 0;
+        }
+
+        .file-upload-area {
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            background: var(--subtle-surface);
+            transition: var(--transition);
+            cursor: pointer;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .file-upload-area.dragover {
+            border-color: var(--primary);
+            background: rgba(46, 134, 171, 0.1);
+            transform: scale(1.02);
+        }
+
+        .file-upload-area i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            color: var(--gray);
+            transition: var(--transition);
+        }
+
+        .file-upload-area:hover i {
+            color: var(--primary);
+            transform: translateY(-5px);
+        }
+
+        .parameter-group {
+            background: var(--subtle-surface);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            transition: var(--transition);
+            border: 1px solid var(--border-color);
+        }
+
+        .results-section {
+            background: var(--card-bg, white);
+            padding: 20px;
+            border-radius: 8px;
+            margin: 10px 0;
+            transition: var(--transition);
+        }
+
+        .theme-toggle {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .theme-toggle:hover {
+            transform: rotate(30deg);
+        }
+
+        .qc-quickstart {
+            background: linear-gradient(135deg, var(--accent), #FF6B35);
+            color: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transition: var(--transition);
+        }
+
+        .qc-quickstart:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+
+        .quickstart-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            transition: var(--transition);
+        }
+
+        .quickstart-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-2px);
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .floating {
+            animation: floating 3s ease-in-out infinite;
+        }
+
+        @keyframes floating {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .slide-in-left {
+            animation: slideInLeft 0.5s ease-out;
+        }
+
+        @keyframes slideInLeft {
+            from { opacity: 0; transform: translateX(-50px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .slide-in-right {
+            animation: slideInRight 0.5s ease-out;
+        }
+
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(50px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .bounce-in {
+            animation: bounceIn 0.6s;
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .tada {
+            animation: tada 1s;
+        }
+
+        @keyframes tada {
+            0% { transform: scale(1); }
+            10%, 20% { transform: scale(0.9) rotate(-3deg); }
+            30%, 50%, 70%, 90% { transform: scale(1.1) rotate(3deg); }
+            40%, 60%, 80% { transform: scale(1.1) rotate(-3deg); }
+            100% { transform: scale(1) rotate(0); }
+        }
+
+        .glow {
+            box-shadow: 0 0 15px var(--primary);
+            animation: glow 2s infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 10px var(--primary); }
+            to { box-shadow: 0 0 20px var(--primary), 0 0 30px var(--secondary); }
+        }
+
+        .progress-step {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: var(--gray);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            transition: var(--transition);
+        }
+
+        .progress-step.active {
+            background: var(--primary);
+            transform: scale(1.2);
+        }
+
+        .progress-step.completed {
+            background: var(--success);
+        }
+
+        .qc-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .qc-pass {
+            background-color: var(--success);
+            box-shadow: 0 0 8px var(--success);
+        }
+
+        .qc-warning {
+            background-color: var(--warning);
+            box-shadow: 0 0 8px var(--warning);
+        }
+
+        .qc-fail {
+            background-color: var(--danger);
+            box-shadow: 0 0 8px var(--danger);
+        }
+
+        .stats-card {
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            transition: var(--transition);
+        }
+
+        .stats-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.2);
+        }
+
+        .stats-number {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stats-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .nav-tabs .nav-link {
+            border: none;
+            color: var(--muted-text);
+            font-weight: 500;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .nav-tabs .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 0;
+            height: 3px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            transition: var(--transition);
+            transform: translateX(-50%);
+        }
+
+        .nav-tabs .nav-link.active {
+            color: var(--primary);
+            background: transparent;
+        }
+
+        .nav-tabs .nav-link.active::after {
+            width: 100%;
+        }
+
+        .nav-tabs .nav-link:hover {
+            color: var(--primary);
+            background: var(--subtle-surface);
+        }
+
+        .form-control, .form-select {
+            background-color: var(--card-bg, white);
+            color: var(--text-color, var(--dark));
+            border: 1px solid var(--border-color);
+            transition: var(--transition);
+        }
+
+        .form-control:focus, .form-select:focus {
+            background-color: var(--card-bg, white);
+            color: var(--text-color, var(--dark));
+            border-color: var(--primary);
+            box-shadow: 0 0 0 0.25rem rgba(46, 134, 171, 0.25);
+        }
+
+        .form-check-input:checked {
+            background-color: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .tooltip {
+            --bs-tooltip-bg: var(--primary);
+        }
+
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: var(--danger);
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            animation: pulse 1.5s infinite;
+        }
+        
+        /* Additional fixes */
+        .quickstart-option {
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        
+        .quickstart-option:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+        }
+        
+        .file-info {
+            background: var(--subtle-surface);
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-size: 0.85rem;
+            border: 1px solid var(--border-color);
+        }
+        
+        .file-info .file-name {
+            font-weight: bold;
+            color: var(--primary);
+        }
+        
+        .file-info .file-size {
+            color: var(--muted-text);
+        }
+        
+        .results-placeholder {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--muted-text);
+        }
+        
+        .results-placeholder i {
+            font-size: 4rem;
+            margin-bottom: 15px;
+        }
+        
+        .table-responsive {
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .parameter-group label {
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .form-text {
+            color: var(--muted-text);
+            font-size: 0.85rem;
+        }
+
+        .badge.bg-secondary {
+            background-color: var(--gray) !important;
+        }
+
+        .text-muted {
+            color: var(--muted-text) !important;
+        }
+
+        .table {
+            --bs-table-bg: transparent;
+            --bs-table-color: var(--text-color);
+            --bs-table-border-color: var(--border-color);
+            --bs-table-striped-bg: color-mix(in srgb, var(--card-bg) 78%, var(--primary) 22%);
+            --bs-table-striped-color: var(--text-color);
+            --bs-table-hover-bg: color-mix(in srgb, var(--card-bg) 76%, var(--primary) 24%);
+            --bs-table-hover-color: var(--text-color);
+        }
+
+        [data-bs-theme="dark"] .alert {
+            border-color: var(--border-color);
+        }
+
+        [data-bs-theme="dark"] .alert-warning {
+            color: #f6ddb0;
+            background-color: rgba(241, 143, 1, 0.18);
+        }
+
+        [data-bs-theme="dark"] .alert-info {
+            color: #d8eff8;
+            background-color: rgba(61, 162, 199, 0.18);
+        }
+
+        [data-bs-theme="dark"] .alert-secondary {
+            color: var(--text-color);
+            background-color: rgba(173, 181, 189, 0.12);
+        }
+
+        [data-bs-theme="dark"] .btn-outline-secondary {
+            color: var(--text-color);
+            border-color: var(--border-color);
+        }
+
+        [data-bs-theme="dark"] .btn-outline-secondary:hover {
+            background-color: var(--subtle-surface);
+            color: var(--text-color);
+        }
+
+        .progress-summary {
+            background: var(--subtle-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .progress-current-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+
+        .progress-current-detail {
+            color: var(--muted-text);
+            font-size: 0.92rem;
+            margin-top: 4px;
+        }
+
+        .progress-stage-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            border: 1px solid transparent;
+        }
+
+        .progress-stage-badge.pending {
+            background: rgba(108, 117, 125, 0.14);
+            color: var(--muted-text);
+            border-color: var(--border-color);
+        }
+
+        .progress-stage-badge.current {
+            background: rgba(46, 134, 171, 0.16);
+            color: var(--primary);
+            border-color: rgba(46, 134, 171, 0.28);
+        }
+
+        .progress-stage-badge.completed {
+            background: rgba(40, 167, 69, 0.16);
+            color: var(--success);
+            border-color: rgba(40, 167, 69, 0.28);
+        }
+
+        .progress-stage-badge.skipped {
+            background: rgba(255, 193, 7, 0.14);
+            color: #8a6d00;
+            border-color: rgba(255, 193, 7, 0.28);
+        }
+
+        .progress-stage-badge.error {
+            background: rgba(220, 53, 69, 0.16);
+            color: var(--danger);
+            border-color: rgba(220, 53, 69, 0.28);
+        }
+
+        .progress-step-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+        }
+
+        .progress-step-item {
+            background: var(--card-bg, white);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px;
+            transition: var(--transition);
+        }
+
+        .progress-step-item.current {
+            border-color: rgba(46, 134, 171, 0.4);
+            box-shadow: 0 0 0 2px rgba(46, 134, 171, 0.14);
+        }
+
+        .progress-step-item.completed {
+            border-color: rgba(40, 167, 69, 0.28);
+        }
+
+        .progress-step-item.skipped {
+            border-style: dashed;
+        }
+
+        .progress-step-item.error {
+            border-color: rgba(220, 53, 69, 0.35);
+            box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.1);
+        }
+
+        .progress-step-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .progress-step-title {
+            font-weight: 700;
+            color: var(--text-color);
+            margin-bottom: 2px;
+        }
+
+        .progress-step-range {
+            font-size: 0.78rem;
+            color: var(--muted-text);
+        }
+
+        .progress-step-description {
+            margin-top: 8px;
+            font-size: 0.88rem;
+            color: var(--muted-text);
+            line-height: 1.45;
+        }
+
+        .progress-step-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .progress-step-status.pending {
+            background: rgba(108, 117, 125, 0.12);
+            color: var(--muted-text);
+        }
+
+        .progress-step-status.current {
+            background: rgba(46, 134, 171, 0.16);
+            color: var(--primary);
+        }
+
+        .progress-step-status.completed {
+            background: rgba(40, 167, 69, 0.16);
+            color: var(--success);
+        }
+
+        .progress-step-status.skipped {
+            background: rgba(255, 193, 7, 0.14);
+            color: #8a6d00;
+        }
+
+        .progress-step-status.error {
+            background: rgba(220, 53, 69, 0.16);
+            color: var(--danger);
+        }
+
+        .progress-history-panel {
+            background: var(--subtle-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px;
+            height: 100%;
+        }
+
+        .progress-history-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--text-color);
+            margin-bottom: 10px;
+        }
+
+        .progress-history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 280px;
+            overflow-y: auto;
+        }
+
+        .progress-history-item {
+            border-top: 1px solid var(--border-color);
+            padding-top: 10px;
+        }
+
+        .progress-history-item:first-child {
+            border-top: none;
+            padding-top: 0;
+        }
+
+        .progress-history-meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 0.76rem;
+            color: var(--muted-text);
+            margin-bottom: 4px;
+        }
+
+        .progress-history-message {
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 2px;
+        }
+
+        .progress-history-detail {
+            font-size: 0.85rem;
+            color: var(--muted-text);
+            line-height: 1.4;
+        }
+
+        .progress-history-empty {
+            color: var(--muted-text);
+            font-size: 0.88rem;
+        }
+        
+        @media (max-width: 768px) {
+            .brand-logo-img {
+                height: 32px;
+                max-width: min(50vw, 132px);
+            }
+
+            .qc-quickstart .row {
+                flex-direction: column;
+            }
+            
+            .qc-quickstart .text-end {
+                text-align: left !important;
+                margin-top: 15px;
+            }
+            
+            .stats-card .stats-number {
+                font-size: 1.5rem;
+            }
+            
+            .file-upload-area {
+                padding: 20px;
+            }
+            
+            .file-upload-area i {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center" href="#" aria-label="InferMix">
+                <span class="brand-logo-frame">
+                    <img
+                        src="/logo/20260320-073956.jpeg"
+                        alt="InferMix logo"
+                        class="brand-logo-img"
+                    >
+                </span>
+                <span class="visually-hidden">InferMix</span>
+            </a>
+            <div class="navbar-nav ms-auto d-flex align-items-center">
+                <div class="nav-item position-relative">
+                    <a class="nav-link" href="#" id="saveSessionBtn" data-bs-toggle="tooltip" title="Save Session">
+                        <i class="fas fa-save"></i>
+                    </a>
+                </div>
+                <div class="nav-item position-relative">
+                    <a class="nav-link" href="#" id="loadSessionBtn" data-bs-toggle="tooltip" title="Load Session">
+                        <i class="fas fa-folder-open"></i>
+                    </a>
+                </div>
+                <button class="theme-toggle ms-2" id="themeToggle" data-bs-toggle="tooltip" title="Toggle theme" aria-label="Toggle theme">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Progress Bar -->
+        <div class="card mb-4 animate__animated" id="progressCard" style="display: none;">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+                    <div>
+                        <h6 class="card-title d-flex align-items-center mb-1">
+                            <i class="fas fa-tasks me-2"></i>Analysis Progress
+                        </h6>
+                        <div class="small text-muted">
+                            Track each phase of the uploaded-data workflow, including validation, LR calculation, and PG engines.
+                        </div>
+                    </div>
+                    <span class="progress-stage-badge pending" id="progressStageBadge">
+                        <i class="fas fa-hourglass-start"></i>Pending
+                    </span>
+                </div>
+                <div class="progress mb-3" style="height: 25px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                         role="progressbar" style="width: 0%" 
+                         id="progressBar">
+                        <span class="fw-bold">0%</span>
+                    </div>
+                </div>
+                <div class="progress-summary mb-3">
+                    <div class="progress-current-title" id="progressCurrentTitle">Waiting to start</div>
+                    <div class="progress-current-detail" id="progressCurrentDetail">
+                        Run an analysis to see detailed progress updates for each processing step.
+                    </div>
+                    <div class="mt-2 text-muted small" id="progressMessage">
+                        <i class="fas fa-info-circle me-1"></i>Initializing...
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-lg-7">
+                        <div class="progress-step-list" id="progressStepList"></div>
+                    </div>
+                    <div class="col-lg-5">
+                        <div class="progress-history-panel">
+                            <div class="progress-history-title">
+                                <i class="fas fa-stream me-2"></i>Recent Activity
+                            </div>
+                            <div class="progress-history-list" id="progressHistory"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Evidence-only workflow -->
+        <div class="qc-quickstart animate__animated animate__fadeInDown" id="quickStartSection">
+            <div class="row align-items-center">
+                <div class="col-md-12">
+                    <h5 class="mb-1">
+                        <i class="fas fa-shield-halved me-2 floating"></i>Evidence-Only Workflow
+                    </h5>
+                    <p class="mb-0">
+                        Analysis runs only from the files you upload. A mixture table and allele-frequency JSON are required;
+                        upload a reference profile when you want direct reference-to-mixture comparison.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Tabs -->
+        <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <a class="nav-link active" id="input-tab" data-bs-toggle="tab" href="#input" role="tab">
+                    <i class="fas fa-upload me-1"></i>Input Data
+                </a>
+            </li>
+            <li class="nav-item" role="presentation">
+                <a class="nav-link" id="analysis-tab" data-bs-toggle="tab" href="#analysis" role="tab">
+                    <i class="fas fa-cogs me-1"></i>Analysis Parameters
+                </a>
+            </li>
+            <li class="nav-item" role="presentation">
+                <a class="nav-link" id="results-tab" data-bs-toggle="tab" href="#results" role="tab">
+                    <i class="fas fa-chart-bar me-1"></i>Results
+                </a>
+            </li>
+        </ul>
+
+        <div class="tab-content mt-3">
+            <!-- Input Data Tab -->
+            <div class="tab-pane fade show active" id="input" role="tabpanel">
+                <div class="row">
+                    <!-- Mixture File -->
+                    <div class="col-md-4">
+                        <div class="card h-100 slide-in-left">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-file-csv me-2"></i>Mixture Data</span>
+                                <span class="qc-indicator" id="mixtureQcIndicator"></span>
+                            </div>
+                            <div class="card-body">
+                                <div class="file-upload-area" id="mixtureUploadArea" ondragover="handleDragOver(event)" ondrop="handleFileDrop(event, 'mixture')" onclick="document.getElementById('mixtureFile').click()">
+                                    <i class="fas fa-cloud-upload-alt floating"></i>
+                                    <p class="fw-bold">Drag & drop mixture file or click to browse</p>
+                                    <p class="small text-muted">Supports .csv and .xlsx formats</p>
+                                    <input type="file" id="mixtureFile" accept=".csv,.xlsx" style="display: none;" onchange="handleFileSelect(this, 'mixture')">
+                                    <button class="btn btn-outline-primary btn-sm mt-2" onclick="event.stopPropagation(); document.getElementById('mixtureFile').click()">
+                                        Browse Files
+                                    </button>
+                                </div>
+                                <div id="mixtureFileInfo" class="mt-2 small"></div>
+                                <button class="btn btn-warning btn-sm mt-2 w-100" onclick="qcMixtureFile()" style="display: none;" id="qcMixtureBtn">
+                                    <i class="fas fa-check-circle me-1"></i>Validate File
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Suspect Reference -->
+                    <div class="col-md-4">
+                        <div class="card h-100 slide-in-left" style="animation-delay: 0.1s;">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-user-circle me-2"></i>Suspect Reference</span>
+                                <span class="qc-indicator" id="suspectQcIndicator"></span>
+                            </div>
+                            <div class="card-body">
+                                <div class="file-upload-area" id="suspectUploadArea" ondragover="handleDragOver(event)" ondrop="handleFileDrop(event, 'suspect')" onclick="document.getElementById('suspectFile').click()">
+                                    <i class="fas fa-cloud-upload-alt floating"></i>
+                                    <p>Drag & drop reference file for direct comparison (optional)</p>
+                                    <p class="small text-muted">Supports .csv and .xlsx formats</p>
+                                    <input type="file" id="suspectFile" accept=".csv,.xlsx" style="display: none;" onchange="handleFileSelect(this, 'suspect')">
+                                    <button class="btn btn-outline-primary btn-sm mt-2" onclick="event.stopPropagation(); document.getElementById('suspectFile').click()">
+                                        Browse Files
+                                    </button>
+                                </div>
+                                <div id="suspectFileInfo" class="mt-2 small"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Frequency File -->
+                    <div class="col-md-4">
+                        <div class="card h-100 slide-in-left" style="animation-delay: 0.2s;">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-chart-line me-2"></i>Allele Frequencies</span>
+                                <span class="qc-indicator" id="freqQcIndicator"></span>
+                            </div>
+                            <div class="card-body">
+                                <div class="file-upload-area" id="freqUploadArea" ondragover="handleDragOver(event)" ondrop="handleFileDrop(event, 'freq')" onclick="document.getElementById('freqFile').click()">
+                                    <i class="fas fa-cloud-upload-alt floating"></i>
+                                    <p>Drag & drop frequency file (required)</p>
+                                    <p class="small text-muted">JSON format used for all LR and PG calculations</p>
+                                    <input type="file" id="freqFile" accept=".json" style="display: none;" onchange="handleFileSelect(this, 'freq')">
+                                    <button class="btn btn-outline-primary btn-sm mt-2" onclick="event.stopPropagation(); document.getElementById('freqFile').click()">
+                                        Browse Files
+                                    </button>
+                                </div>
+                                <div id="freqFileInfo" class="mt-2 small"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- File Status & Template Downloads -->
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card slide-in-right">
+                            <div class="card-header">
+                                <i class="fas fa-clipboard-check me-2"></i>File Status
+                            </div>
+                            <div class="card-body">
+                                <div id="fileStatus" class="small">
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span>Mixture Data:</span>
+                                        <span class="badge bg-secondary" id="mixtureStatus">Not Uploaded</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span>Reference Data:</span>
+                                        <span class="badge bg-secondary" id="suspectStatus">Not Uploaded</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Frequency Data:</span>
+                                        <span class="badge bg-secondary" id="freqStatus">Not Uploaded</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card slide-in-right" style="animation-delay: 0.1s;">
+                            <div class="card-header">
+                                <i class="fas fa-download me-2"></i>Download Templates
+                            </div>
+                            <div class="card-body">
+                                <div class="d-grid gap-2">
+                                    <a href="#" class="btn btn-outline-primary btn-sm text-start" onclick="return downloadTemplate('mixture')">
+                                        <i class="fas fa-download me-1"></i>Mixture Template (CSV)
+                                    </a>
+                                    <a href="#" class="btn btn-outline-primary btn-sm text-start" onclick="return downloadTemplate('reference')">
+                                        <i class="fas fa-download me-1"></i>Reference Template (CSV)
+                                    </a>
+                                    <a href="#" class="btn btn-outline-primary btn-sm text-start" onclick="return downloadTemplate('frequency')">
+                                        <i class="fas fa-download me-1"></i>Frequency Template (JSON)
+                                    </a>
+                                </div>
+                                <div class="form-text mt-2">
+                                    Templates contain only the required schema so you can populate them with your own data.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis Parameters Tab -->
+            <div class="tab-pane fade" id="analysis" role="tabpanel">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card h-100 slide-in-left">
+                            <div class="card-header">Basic Parameters</div>
+                            <div class="card-body">
+                                <div class="parameter-group">
+                                    <label class="form-label">
+                                        <i class="fas fa-sliders-h me-1"></i>Theta (θ) - Population Structure
+                                    </label>
+                                    <input type="number" id="theta" class="form-control" value="0.01" step="0.01" min="0" max="0.1">
+                                    <div class="form-text">Typically 0.01-0.03 for structured populations</div>
+                                </div>
+
+                                <div class="parameter-group">
+                                    <label class="form-label">
+                                        <i class="fas fa-users me-1"></i>Defense Hypothesis
+                                    </label>
+                                    <select id="kinship_hd" class="form-select">
+                                        <option value="unrelated">Unrelated</option>
+                                        <option value="sibling">Sibling</option>
+                                        <option value="parent_child">Parent-Child</option>
+                                    </select>
+                                </div>
+
+                                <div class="parameter-group">
+                                    <label class="form-label">
+                                        <i class="fas fa-database me-1"></i>UAF Database Size
+                                    </label>
+                                    <input type="number" id="uaf_db_size" class="form-control" value="1000" min="100" max="10000">
+                                    <div class="form-text">Size of unknown allele frequency database</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="card h-100 slide-in-right">
+                            <div class="card-header">Probabilistic Genotyping</div>
+                            <div class="card-body">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" id="run_pg_enhanced" onchange="toggleEnhancedPgParams()">
+                                    <label class="form-check-label" for="run_pg_enhanced">
+                                        <i class="fas fa-microchip me-1"></i>Run Enhanced PG (MCMC)
+                                    </label>
+                                </div>
+
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" id="run_grid_pg">
+                                    <label class="form-check-label" for="run_grid_pg">
+                                        <i class="fas fa-th me-1"></i>Run Grid PG
+                                    </label>
+                                </div>
+
+                                <div class="parameter-group" id="enhancedPgParams" style="display: none;">
+                                    <h6><i class="fas fa-cog me-1"></i>Enhanced PG Parameters</h6>
+                                    <div class="row g-2">
+                                        <div class="col-12">
+                                            <label class="form-label small">Contributor Model (K)</label>
+                                            <select id="pg_enh_K" class="form-select form-select-sm">
+                                                <option value="1">K = 1</option>
+                                                <option value="2" selected>K = 2</option>
+                                                <option value="3">K = 3</option>
+                                                <option value="4">K = 4</option>
+                                                <option value="5">K = 5</option>
+                                                <option value="6">K = 6</option>
+                                                <option value="auto">K = Auto</option>
+                                            </select>
+                                            <div class="form-text">Auto evaluates an evidence-informed range of contributor models and selects the best-supported PG fit.</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small">Iterations</label>
+                                            <input type="number" id="pg_enh_iters" class="form-control form-control-sm" value="3000">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small">Burn-in</label>
+                                            <input type="number" id="pg_enh_burn" class="form-control form-control-sm" value="1000">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small">Thin</label>
+                                            <input type="number" id="pg_enh_thin" class="form-control form-control-sm" value="5">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small">Seed</label>
+                                            <input type="number" id="pg_enh_seed" class="form-control form-control-sm" value="1337">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="parameter-group">
+                                    <label class="form-label">
+                                        <i class="fas fa-ruler me-1"></i>Fragment Mode
+                                    </label>
+                                    <select id="frag_mode" class="form-select">
+                                        <option value="repeat10">Repeat-based (10bp)</option>
+                                        <option value="length">Length-based</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analysis Control -->
+                <div class="card mt-4 bounce-in">
+                    <div class="card-body text-center">
+                        <button class="btn btn-primary btn-lg px-5 py-3" onclick="runAnalysis()" id="analyzeBtn">
+                            <i class="fas fa-play-circle me-2"></i>Run Analysis
+                        </button>
+                        <button class="btn btn-outline-secondary btn-lg ms-2 px-5 py-3" onclick="resetAnalysis()">
+                            <i class="fas fa-redo me-2"></i>Reset
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Tab -->
+            <div class="tab-pane fade" id="results" role="tabpanel">
+                <div id="resultsContent" style="display: none;">
+                    <!-- Warnings -->
+                    <div class="alert alert-warning animate__animated" id="warningsAlert" style="display: none;">
+                        <h6><i class="fas fa-exclamation-triangle me-2"></i>Warnings</h6>
+                        <div id="warningsList"></div>
+                    </div>
+
+                    <!-- Quick Stats -->
+                    <div class="row mb-4" id="quickStats" style="display: none;">
+                        <div class="col-md-3">
+                            <div class="stats-card bounce-in">
+                                <div class="stats-number" id="statContributors">N/A</div>
+                                <div class="stats-label">Contributors</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stats-card bounce-in" style="animation-delay: 0.1s;">
+                                <div class="stats-number" id="statLR">N/A</div>
+                                <div class="stats-label">Likelihood Ratio</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stats-card bounce-in" style="animation-delay: 0.2s;">
+                                <div class="stats-number" id="statLoci">N/A</div>
+                                <div class="stats-label">Loci Analyzed</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stats-card bounce-in" style="animation-delay: 0.3s;">
+                                <div class="stats-number" id="statRMP">N/A</div>
+                                <div class="stats-label">Random Match Prob</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Results Tabs -->
+                    <ul class="nav nav-tabs" id="resultsTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link active" data-bs-toggle="tab" href="#summary" role="tab">Summary</a>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link" data-bs-toggle="tab" href="#pgResults" role="tab">PG Results</a>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link" data-bs-toggle="tab" href="#plots" role="tab">Plots</a>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link" data-bs-toggle="tab" href="#data" role="tab">Data</a>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content mt-3">
+                        <!-- Summary Tab -->
+                        <div class="tab-pane fade show active" id="summary" role="tabpanel">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="card h-100 slide-in-left">
+                                        <div class="card-header">Mixture Properties</div>
+                                        <div class="card-body">
+                                            <div class="results-placeholder" id="mixturePropertiesPlaceholder">
+                                                <i class="fas fa-flask"></i>
+                                                <p>Mixture properties will appear here after analysis</p>
+                                            </div>
+                                            <table class="table table-sm" id="mixtureProperties" style="display: none;">
+                                                <!-- Filled by JavaScript -->
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card h-100 slide-in-right">
+                                        <div class="card-header">Likelihood Ratios</div>
+                                        <div class="card-body">
+                                            <div class="results-placeholder" id="lrResultsPlaceholder">
+                                                <i class="fas fa-percentage"></i>
+                                                <p>Likelihood ratios will appear here after analysis</p>
+                                            </div>
+                                            <table class="table table-sm" id="lrResults" style="display: none;">
+                                                <!-- Filled by JavaScript -->
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card mt-4 fade-in">
+                                <div class="card-header">Locus Summary</div>
+                                <div class="card-body">
+                                    <div class="results-placeholder" id="locusSummaryPlaceholder">
+                                        <i class="fas fa-dna"></i>
+                                        <p>Locus summary will appear here after analysis</p>
+                                    </div>
+                                    <div class="table-responsive" id="locusSummaryTable" style="display: none;">
+                                        <table class="table table-striped table-sm" id="locusSummary">
+                                            <thead>
+                                                <tr>
+                                                    <th>Locus</th>
+                                                    <th>Alleles</th>
+                                                    <th>Total Coverage</th>
+                                                    <th>Max Coverage</th>
+                                                    <th>Mean Coverage</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <!-- Filled by JavaScript -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row mt-4">
+                                <div class="col-lg-7">
+                                    <div class="card h-100 fade-in">
+                                        <div class="card-header">Reference Comparison</div>
+                                        <div class="card-body">
+                                            <div class="results-placeholder" id="referenceComparisonPlaceholder">
+                                                <i class="fas fa-user-check"></i>
+                                                <p>Reference-to-mixture comparison will appear here after analysis</p>
+                                            </div>
+                                            <div id="referenceComparisonContent" style="display: none;">
+                                                <div id="referenceComparisonSummary" class="small mb-3"></div>
+                                                <div id="referenceComparisonNotes" class="small text-muted mb-3"></div>
+                                                <div class="table-responsive" style="max-height: 360px; overflow: auto;">
+                                                    <table class="table table-striped table-sm" id="referenceComparisonTable">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Locus</th>
+                                                                <th>Reference</th>
+                                                                <th>Mixture</th>
+                                                                <th>Shared</th>
+                                                                <th>Match %</th>
+                                                                <th>Status</th>
+                                                                <th>Posterior Inclusion</th>
+                                                                <th>Locus LR</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <!-- Filled by JavaScript -->
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-lg-5">
+                                    <div class="card h-100 fade-in">
+                                        <div class="card-header">Case Conclusion</div>
+                                        <div class="card-body">
+                                            <div class="results-placeholder" id="caseConclusionPlaceholder">
+                                                <i class="fas fa-balance-scale"></i>
+                                                <p>Case conclusion will appear here after analysis</p>
+                                            </div>
+                                            <div id="caseConclusionContent" style="display: none;">
+                                                <div id="caseConclusionBox"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PG Results Tab -->
+                        <div class="tab-pane fade" id="pgResults" role="tabpanel">
+                            <div class="results-placeholder" id="pgResultsPlaceholder">
+                                <i class="fas fa-chart-line"></i>
+                                <p>Probabilistic genotyping results will appear here after analysis</p>
+                            </div>
+                            <div id="pgEnhancedResults" style="display:none; margin-top:20px;">
+                                <div class="card shadow-sm">
+                                    <div class="card-body">
+                                        <h6 class="mb-3">
+                                            <i class="fas fa-dna me-2"></i>
+                                            Enhanced Probabilistic Genotyping Results
+                                        </h6>
+
+                                        <div id="pgWeights"></div>
+                                    </div>
+                                </div>
+                            </div>    
+                            <div id="gridPgResults" class="mt-4" style="display: none;">
+                                <!-- Grid PG results will go here -->
+                            </div>
+                        </div>
+
+                        <!-- Plots Tab -->
+                        <div class="tab-pane fade" id="plots" role="tabpanel">
+                            <div class="results-placeholder" id="plotsPlaceholder">
+                                <i class="fas fa-chart-bar"></i>
+                                <p>Visualizations will appear here after analysis</p>
+                            </div>
+                            <div id="plotsContent" style="display: none;">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="plot-container slide-in-left">
+                                            <h6><i class="fas fa-chart-bar me-2"></i>Allele Coverage</h6>
+                                            <div id="alleleBarsPlot" style="width: 100%; height: 300px; background: var(--card-bg); display: flex; justify-content: center; align-items: center; border-radius: 6px;">
+                                                <canvas id="alleleBarsCanvas" width="500" height="280"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="plot-container slide-in-right">
+                                            <h6><i class="fas fa-chart-line me-2"></i>Mixture Proportion Curve</h6>
+                                            <div id="mixtureCurvePlot" style="width: 100%; height: 300px; background: var(--card-bg); display: flex; justify-content: center; align-items: center; border-radius: 6px;">
+                                                <canvas id="mixtureCurveCanvas" width="500" height="280"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row mt-4" id="pgPlotsRow">
+                                    <!-- PG plots will be inserted here -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Data Tab -->
+                        <div class="tab-pane fade" id="data" role="tabpanel">
+                            <div class="card bounce-in">
+                                <div class="card-header">Export Results</div>
+                                <div class="card-body">
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button class="btn btn-primary" onclick="generateReport()">
+                                            <i class="fas fa-file-pdf me-1"></i>Generate PDF Report
+                                        </button>
+                                        <button class="btn btn-success" onclick="exportToXlsx()">
+                                            <i class="fas fa-file-excel me-1"></i>Export to Excel
+                                        </button>
+                                        <button class="btn btn-secondary" onclick="deconvolute()">
+                                            <i class="fas fa-code-branch me-1"></i>Run Deconvolution
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card mt-4 fade-in">
+                                <div class="card-header">Raw Results Data</div>
+                                <div class="card-body">
+                                    <div class="results-placeholder" id="rawResultsPlaceholder">
+                                        <i class="fas fa-code"></i>
+                                        <p>Raw data will appear here after analysis</p>
+                                    </div>
+                                    <pre id="rawResults" class="p-3 bg-light rounded" style="max-height: 400px; overflow: auto; background-color: var(--card-bg) !important; color: var(--text-color); display: none;"></pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="noResults" class="text-center py-5">
+                    <i class="fas fa-chart-bar fa-4x text-muted mb-3 floating"></i>
+                    <h5 class="text-muted">No Analysis Results Yet</h5>
+                    <p class="text-muted">Run an analysis to see results here</p>
+                    <button class="btn btn-primary mt-3" onclick="document.getElementById('analysis-tab').click()">
+                        <i class="fas fa-cogs me-2"></i>Configure Analysis
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+
+<script>
+const socket = io();
+let currentResults = null;
+let rawResultsDisplayCache = null;
+let rawResultsRendered = false;
+const RAW_RESULTS_PREVIEW_LIMIT = 12;
+const RAW_RESULTS_MAX_DEPTH = 5;
+
+const uploadedFiles = {
+    mixture: null,
+    suspect: null,
+    freq: null
+};
+const PROGRESS_STEPS = [
+    {
+        key: "initialize",
+        title: "Initialize Analysis",
+        range: "0-9%",
+        description: "Prepare the request, validate required uploads, and allocate analysis state."
+    },
+    {
+        key: "mixture_input",
+        title: "Load Mixture File",
+        range: "10-19%",
+        description: "Read the uploaded mixture table and normalize the required columns."
+    },
+    {
+        key: "reference_input",
+        title: "Process Reference Profile",
+        range: "20-29%",
+        description: "Parse the uploaded reference file when present and prepare direct comparison inputs."
+    },
+    {
+        key: "frequency_input",
+        title: "Load Frequency Data",
+        range: "30-39%",
+        description: "Read and normalize the uploaded allele frequency JSON used by LR and PG workflows."
+    },
+    {
+        key: "frequency_validation",
+        title: "Validate Frequency Coverage",
+        range: "40-49%",
+        description: "Confirm the frequency table covers all required mixture and reference alleles."
+    },
+    {
+        key: "basic_analysis",
+        title: "Analyze Mixture Basics",
+        range: "50-54%",
+        description: "Detect mixture characteristics and estimate the contributor ratio."
+    },
+    {
+        key: "population_statistics",
+        title: "Compute Population Statistics",
+        range: "55-69%",
+        description: "Compute RMP, CPI, deterministic LR proxy, and reference-comparison support values."
+    },
+    {
+        key: "enhanced_pg",
+        title: "Run Enhanced PG",
+        range: "70-89%",
+        description: "Run the enhanced probabilistic genotyping engine when requested."
+    },
+    {
+        key: "grid_pg",
+        title: "Run Grid PG",
+        range: "90-97%",
+        description: "Evaluate the configured PG parameter grid when requested."
+    },
+    {
+        key: "finalize",
+        title: "Finalize Results",
+        range: "98-100%",
+        description: "Assemble frontend-ready summaries, tables, and final analysis output."
+    }
+];
+let progressState = createProgressState();
+
+function createProgressState() {
+    const statuses = {};
+    const details = {};
+    const messages = {};
+
+    PROGRESS_STEPS.forEach((step) => {
+        statuses[step.key] = "pending";
+        details[step.key] = step.description;
+        messages[step.key] = "";
+    });
+
+    return {
+        progress: 0,
+        currentStep: "initialize",
+        currentStatus: "pending",
+        currentTitle: "Waiting to start",
+        currentDetail: "Run an analysis to see detailed progress updates for each processing step.",
+        message: "Initializing...",
+        statuses,
+        details,
+        messages,
+        history: []
+    };
+}
+
+function getProgressStepConfig(stepKey) {
+    return PROGRESS_STEPS.find((step) => step.key === stepKey) || null;
+}
+
+function inferProgressStepKey(progress) {
+    const value = Number(progress) || 0;
+
+    if (value >= 98) return "finalize";
+    if (value >= 90) return "grid_pg";
+    if (value >= 70) return "enhanced_pg";
+    if (value >= 55) return "population_statistics";
+    if (value >= 50) return "basic_analysis";
+    if (value >= 40) return "frequency_validation";
+    if (value >= 30) return "frequency_input";
+    if (value >= 20) return "reference_input";
+    if (value >= 10) return "mixture_input";
+    return "initialize";
+}
+
+function normalizeProgressStatus(status, progress) {
+    const value = String(status || "").toLowerCase();
+
+    if (["completed", "skipped", "error", "pending"].includes(value)) {
+        return value;
+    }
+
+    if (["current", "in_progress", "in-progress", "running"].includes(value)) {
+        return "current";
+    }
+
+    return Number(progress) >= 100 ? "completed" : "current";
+}
+
+function normalizeProgressPayload(progressOrPayload, message) {
+    const raw = (typeof progressOrPayload === "object" && progressOrPayload !== null)
+        ? progressOrPayload
+        : { progress: progressOrPayload, message };
+
+    const numericProgress = Number(raw.progress);
+    const progress = Number.isFinite(numericProgress)
+        ? Math.max(0, Math.min(100, Math.round(numericProgress)))
+        : progressState.progress;
+    const step = raw.step || inferProgressStepKey(progress);
+    const config = getProgressStepConfig(step);
+    const status = normalizeProgressStatus(raw.status, progress);
+
+    return {
+        progress,
+        step,
+        status,
+        message: raw.message || "",
+        detail: raw.detail || "",
+        step_title: raw.step_title ||
+            (step === "error" ? "Analysis Error" : config?.title || "Analysis Progress"),
+        step_description: raw.step_description ||
+            (step === "error"
+                ? "The analysis stopped before all requested steps could finish."
+                : config?.description || ""),
+        timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+        })
+    };
+}
+
+function progressStatusLabel(status) {
+    const labels = {
+        pending: "Pending",
+        current: "In Progress",
+        completed: "Completed",
+        skipped: "Skipped",
+        error: "Error"
+    };
+    return labels[status] || "Pending";
+}
+
+function progressStatusIcon(status) {
+    const icons = {
+        pending: "fa-hourglass-start",
+        current: "fa-circle-notch fa-spin",
+        completed: "fa-check-circle",
+        skipped: "fa-forward",
+        error: "fa-triangle-exclamation"
+    };
+    return icons[status] || "fa-hourglass-start";
+}
+
+function progressStatusClass(status) {
+    return ["pending", "current", "completed", "skipped", "error"].includes(status)
+        ? status
+        : "pending";
+}
+
+function updateProgressState(payload) {
+    const stepIndex = PROGRESS_STEPS.findIndex((step) => step.key === payload.step);
+
+    PROGRESS_STEPS.forEach((step, index) => {
+        const existing = progressState.statuses[step.key];
+        if (stepIndex !== -1 && index < stepIndex && (existing === "pending" || existing === "current")) {
+            progressState.statuses[step.key] = "completed";
+        } else if (stepIndex !== -1 && index > stepIndex && existing === "current") {
+            progressState.statuses[step.key] = "pending";
+        }
+    });
+
+    if (payload.step && stepIndex !== -1) {
+        progressState.statuses[payload.step] = payload.status;
+        if (payload.detail) {
+            progressState.details[payload.step] = payload.detail;
+        }
+        if (payload.message) {
+            progressState.messages[payload.step] = payload.message;
+        }
+    }
+
+    progressState.progress = payload.progress;
+    progressState.currentStep = payload.step || progressState.currentStep;
+    progressState.currentStatus = payload.status;
+    progressState.currentTitle = payload.step_title || progressState.currentTitle;
+    progressState.currentDetail = payload.detail || payload.step_description || progressState.currentDetail;
+    progressState.message = payload.message || progressState.message;
+}
+
+function recordProgressEvent(payload) {
+    const detail = payload.detail || payload.step_description || "";
+    const event = {
+        progress: payload.progress,
+        step: payload.step || "",
+        title: payload.step_title || "Analysis Progress",
+        status: payload.status,
+        message: payload.message || "",
+        detail,
+        timestamp: payload.timestamp
+    };
+
+    const lastEvent = progressState.history[progressState.history.length - 1];
+    if (
+        lastEvent &&
+        lastEvent.step === event.step &&
+        lastEvent.status === event.status &&
+        lastEvent.message === event.message &&
+        lastEvent.detail === event.detail &&
+        lastEvent.progress === event.progress
+    ) {
+        return;
+    }
+
+    progressState.history.push(event);
+    progressState.history = progressState.history.slice(-8);
+}
+
+function renderProgressSteps() {
+    const container = document.getElementById("progressStepList");
+    if (!container) return;
+
+    container.innerHTML = PROGRESS_STEPS.map((step) => {
+        const status = progressStatusClass(progressState.statuses[step.key]);
+        const detail = progressState.details[step.key] || step.description;
+        const message = progressState.messages[step.key];
+        const messageHtml = message
+            ? `<div class="progress-step-description text-muted mt-2">${escapeHtml(message)}</div>`
+            : "";
+
+        return `
+            <div class="progress-step-item ${status}">
+                <div class="progress-step-header">
+                    <div>
+                        <div class="progress-step-title">${escapeHtml(step.title)}</div>
+                        <div class="progress-step-range">${escapeHtml(step.range)}</div>
+                    </div>
+                    <span class="progress-step-status ${status}">
+                        <i class="fas ${progressStatusIcon(status)} me-1"></i>${progressStatusLabel(status)}
+                    </span>
+                </div>
+                <div class="progress-step-description">${escapeHtml(detail)}</div>
+                ${messageHtml}
+            </div>
+        `;
+    }).join("");
+}
+
+function renderProgressHistory() {
+    const container = document.getElementById("progressHistory");
+    if (!container) return;
+
+    if (!progressState.history.length) {
+        container.innerHTML = `
+            <div class="progress-history-empty">
+                Detailed step events will appear here as the analysis runs.
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = progressState.history.slice().reverse().map((event) => `
+        <div class="progress-history-item">
+            <div class="progress-history-meta">
+                <span>${escapeHtml(event.timestamp)}</span>
+                <span class="progress-step-status ${progressStatusClass(event.status)}">
+                    <i class="fas ${progressStatusIcon(event.status)} me-1"></i>${progressStatusLabel(event.status)}
+                </span>
+            </div>
+            <div class="progress-history-message">${escapeHtml(event.title)} (${event.progress}%)</div>
+            <div class="progress-history-detail">${escapeHtml(event.message || "Status updated")}</div>
+            <div class="progress-history-detail">${escapeHtml(event.detail)}</div>
+        </div>
+    `).join("");
+}
+
+function setProgressBarAppearance(status, progress) {
+    const bar = document.getElementById("progressBar");
+    if (!bar) return;
+
+    bar.classList.remove("bg-info", "bg-success", "bg-warning", "bg-danger");
+
+    if (status === "error") {
+        bar.classList.add("bg-danger");
+    } else if (status === "completed" && Number(progress) >= 100) {
+        bar.classList.add("bg-success");
+    } else if (status === "skipped") {
+        bar.classList.add("bg-warning");
+    } else {
+        bar.classList.add("bg-info");
+    }
+
+    if (status === "error" || (status === "completed" && Number(progress) >= 100)) {
+        bar.classList.remove("progress-bar-animated");
+    } else {
+        bar.classList.add("progress-bar-animated");
+    }
+}
+
+function resetProgressUI() {
+    progressState = createProgressState();
+
+    const card = document.getElementById("progressCard");
+    const bar = document.getElementById("progressBar");
+    const stageBadge = document.getElementById("progressStageBadge");
+    const currentTitle = document.getElementById("progressCurrentTitle");
+    const currentDetail = document.getElementById("progressCurrentDetail");
+    const message = document.getElementById("progressMessage");
+
+    if (card) {
+        card.style.display = "none";
+    }
+    if (bar) {
+        bar.style.width = "0%";
+        bar.innerHTML = '<span class="fw-bold">0%</span>';
+    }
+    if (stageBadge) {
+        stageBadge.className = "progress-stage-badge pending";
+        stageBadge.innerHTML = '<i class="fas fa-hourglass-start me-1"></i>Pending';
+    }
+    if (currentTitle) {
+        currentTitle.textContent = progressState.currentTitle;
+    }
+    if (currentDetail) {
+        currentDetail.textContent = progressState.currentDetail;
+    }
+    if (message) {
+        message.innerHTML = '<i class="fas fa-info-circle me-1"></i>Initializing...';
+    }
+
+    setProgressBarAppearance("pending", 0);
+    renderProgressSteps();
+    renderProgressHistory();
+}
+
+/* -------------------------------
+   INIT
+--------------------------------*/
+document.addEventListener('DOMContentLoaded', function () {
+    initializeTheme();
+    const themeToggle = document.getElementById("themeToggle");
+    if (themeToggle) {
+        themeToggle.addEventListener("click", toggleTheme);
+    }
+
+    resetProgressUI();
+
+    socket.on("progress", function(data) {
+        updateProgressBar(data);
+    });
+
+    const dataTab = document.querySelector('a[data-bs-toggle="tab"][href="#data"]');
+    if (dataTab) {
+        dataTab.addEventListener("shown.bs.tab", function () {
+            renderRawResultsPreview();
+        });
+    }
+
+});
+
+function applyTheme(theme) {
+    const normalized = theme === "dark" ? "dark" : "light";
+    const themeToggle = document.getElementById("themeToggle");
+
+    document.documentElement.setAttribute("data-bs-theme", normalized);
+    localStorage.setItem("theme", normalized);
+
+    if (themeToggle) {
+        themeToggle.innerHTML = normalized === "dark"
+            ? '<i class="fas fa-sun"></i>'
+            : '<i class="fas fa-moon"></i>';
+        themeToggle.setAttribute(
+            "title",
+            normalized === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
+        );
+        themeToggle.setAttribute(
+            "aria-label",
+            normalized === "dark" ? "Switch to light mode" : "Switch to dark mode"
+        );
+    }
+}
+
+function initializeTheme() {
+    const savedTheme = localStorage.getItem("theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const theme = savedTheme === "dark" || savedTheme === "light"
+        ? savedTheme
+        : (prefersDark ? "dark" : "light");
+    applyTheme(theme);
+}
+
+function toggleTheme() {
+    const current = document.documentElement.getAttribute("data-bs-theme") === "dark"
+        ? "dark"
+        : "light";
+    applyTheme(current === "dark" ? "light" : "dark");
+}
+
+function previewLargeCollection(value, label) {
+    if (Array.isArray(value)) {
+        return {
+            preview_type: label,
+            total_items: value.length,
+            preview: value.slice(0, RAW_RESULTS_PREVIEW_LIMIT)
+        };
+    }
+
+    if (value && typeof value === "object") {
+        const entries = Object.entries(value);
+        const previewEntries = entries.slice(0, RAW_RESULTS_PREVIEW_LIMIT).map(([key, item]) => {
+            if (Array.isArray(item)) {
+                return [key, {
+                    total_items: item.length,
+                    preview: item.slice(0, Math.min(5, RAW_RESULTS_PREVIEW_LIMIT))
+                }];
+            }
+            return [key, item];
+        });
+
+        return {
+            preview_type: label,
+            total_keys: entries.length,
+            preview: Object.fromEntries(previewEntries)
+        };
+    }
+
+    return value;
+}
+
+function buildDisplaySafeResults(value, depth = 0, path = "root") {
+    if (value === null || value === undefined) {
+        return value;
+    }
+
+    if (typeof value === "string") {
+        return value.length > 400 ? `${value.slice(0, 400)}... [truncated ${value.length - 400} chars]` : value;
+    }
+
+    if (typeof value !== "object") {
+        return value;
+    }
+
+    if (depth >= RAW_RESULTS_MAX_DEPTH) {
+        if (Array.isArray(value)) {
+            return `[Array(${value.length}) truncated at depth ${RAW_RESULTS_MAX_DEPTH}]`;
+        }
+        return `[Object with ${Object.keys(value).length} keys truncated at depth ${RAW_RESULTS_MAX_DEPTH}]`;
+    }
+
+    const pathKey = path.split(".").pop();
+    if (["posterior_samples", "grid_pg", "coverage_fit", "locus_lr_contributions", "trace"].includes(pathKey)) {
+        return previewLargeCollection(value, pathKey);
+    }
+
+    if (Array.isArray(value)) {
+        const preview = value
+            .slice(0, RAW_RESULTS_PREVIEW_LIMIT)
+            .map((item, index) => buildDisplaySafeResults(item, depth + 1, `${path}[${index}]`));
+        if (value.length > RAW_RESULTS_PREVIEW_LIMIT) {
+            preview.push(`... ${value.length - RAW_RESULTS_PREVIEW_LIMIT} more items omitted from preview`);
+        }
+        return preview;
+    }
+
+    const out = {};
+    Object.entries(value).forEach(([key, item]) => {
+        out[key] = buildDisplaySafeResults(item, depth + 1, `${path}.${key}`);
+    });
+    return out;
+}
+
+function renderRawResultsPreview(force = false) {
+    const placeholder = document.getElementById("rawResultsPlaceholder");
+    const rawResults = document.getElementById("rawResults");
+
+    if (!placeholder || !rawResults) return;
+    if (!currentResults) {
+        placeholder.style.display = "block";
+        rawResults.style.display = "none";
+        return;
+    }
+    if (rawResultsRendered && !force) {
+        return;
+    }
+
+    placeholder.style.display = "block";
+    const placeholderText = placeholder.querySelector("p");
+    if (placeholderText) {
+        placeholderText.textContent = "Preparing a browser-safe preview of the results data...";
+    }
+    rawResults.style.display = "none";
+
+    window.setTimeout(() => {
+        try {
+            const previewPayload = {
+                note: "This on-screen preview truncates large arrays and deep structures to keep the browser responsive. Use PDF or Excel export for the full analysis output.",
+                preview_limits: {
+                    max_array_items: RAW_RESULTS_PREVIEW_LIMIT,
+                    max_object_depth: RAW_RESULTS_MAX_DEPTH
+                },
+                results: buildDisplaySafeResults(currentResults)
+            };
+            rawResultsDisplayCache = JSON.stringify(previewPayload, null, 2);
+            rawResults.textContent = rawResultsDisplayCache;
+            rawResults.style.display = "block";
+            placeholder.style.display = "none";
+            rawResultsRendered = true;
+        } catch (err) {
+            if (placeholderText) {
+                placeholderText.textContent = `Could not render raw results preview: ${err.message}`;
+            }
+            rawResults.style.display = "none";
+            rawResultsRendered = false;
+        }
+    }, 0);
+}
+
+/* -------------------------------
+   FILE HANDLING
+--------------------------------*/
+function handleFileSelect(input, type) {
+    if (!input.files.length) return;
+
+    const file = input.files[0];
+    uploadedFiles[type] = file;
+
+    document.getElementById(type + "Status").className = "badge bg-success";
+    document.getElementById(type + "Status").textContent = "Uploaded";
+
+    document.getElementById(type + "FileInfo").innerHTML =
+        `<div class="file-info">
+            <div class="file-name">${file.name}</div>
+            <div class="file-size">${formatFileSize(file.size)}</div>
+         </div>`;
+
+    if (type === "mixture") {
+        document.getElementById("qcMixtureBtn").style.display = "block";
+    }
+}
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes','KB','MB','GB'];
+    const i = Math.floor(Math.log(bytes)/Math.log(k));
+    return parseFloat((bytes/Math.pow(k,i)).toFixed(2)) + " " + sizes[i];
+}
+
+function downloadTemplate(type) {
+    const allowed = new Set(["mixture", "reference", "frequency"]);
+    if (!allowed.has(type)) {
+        alert("Unknown template type");
+        return false;
+    }
+
+    window.location.href = `/api/template/${type}`;
+    return false;
+}
+
+function resetFileSlot(type) {
+    uploadedFiles[type] = null;
+
+    const input = document.getElementById(type + "File");
+    const info = document.getElementById(type + "FileInfo");
+    const status = document.getElementById(type + "Status");
+    const indicator = document.getElementById(type + "QcIndicator");
+    const area = document.getElementById(type + "UploadArea");
+
+    if (input) {
+        input.value = "";
+    }
+    if (info) {
+        info.innerHTML = "";
+    }
+    if (status) {
+        status.className = "badge bg-secondary";
+        status.textContent = "Not Uploaded";
+    }
+    if (indicator) {
+        indicator.className = "qc-indicator";
+    }
+    if (area) {
+        area.classList.remove("dragover");
+    }
+}
+
+function resetAnalysisParameters() {
+    const defaults = {
+        theta: "0.01",
+        kinship_hd: "unrelated",
+        uaf_db_size: "1000",
+        frag_mode: "repeat10",
+        pg_enh_K: "2",
+        pg_enh_iters: "3000",
+        pg_enh_burn: "1000",
+        pg_enh_thin: "5",
+        pg_enh_seed: "1337"
+    };
+
+    Object.entries(defaults).forEach(([id, value]) => {
+        const element = document.getElementById(id);
+        if (element) {
+            element.value = value;
+        }
+    });
+
+    const enhancedCheckbox = document.getElementById("run_pg_enhanced");
+    const gridCheckbox = document.getElementById("run_grid_pg");
+    if (enhancedCheckbox) {
+        enhancedCheckbox.checked = false;
+    }
+    if (gridCheckbox) {
+        gridCheckbox.checked = false;
+    }
+    toggleEnhancedPgParams();
+}
+
+function resetResultsUI() {
+    currentResults = null;
+    rawResultsDisplayCache = null;
+    rawResultsRendered = false;
+
+    const warningsAlert = document.getElementById("warningsAlert");
+    const warningsList = document.getElementById("warningsList");
+    const resultsContent = document.getElementById("resultsContent");
+    const noResults = document.getElementById("noResults");
+    const quickStats = document.getElementById("quickStats");
+    const rawResults = document.getElementById("rawResults");
+    const rawResultsPlaceholder = document.getElementById("rawResultsPlaceholder");
+    const plotsContent = document.getElementById("plotsContent");
+    const plotsPlaceholder = document.getElementById("plotsPlaceholder");
+    const pgEnhancedResults = document.getElementById("pgEnhancedResults");
+    const gridPgResults = document.getElementById("gridPgResults");
+    const pgResultsPlaceholder = document.getElementById("pgResultsPlaceholder");
+
+    if (warningsAlert) warningsAlert.style.display = "none";
+    if (warningsList) warningsList.innerHTML = "";
+    if (resultsContent) resultsContent.style.display = "none";
+    if (noResults) noResults.style.display = "block";
+    if (quickStats) quickStats.style.display = "none";
+    if (rawResults) {
+        rawResults.textContent = "";
+        rawResults.style.display = "none";
+    }
+    if (rawResultsPlaceholder) {
+        rawResultsPlaceholder.style.display = "block";
+        const placeholderText = rawResultsPlaceholder.querySelector("p");
+        if (placeholderText) {
+            placeholderText.textContent = "Raw data will appear here after analysis";
+        }
+    }
+    if (plotsContent) plotsContent.style.display = "none";
+    if (plotsPlaceholder) plotsPlaceholder.style.display = "block";
+    if (pgEnhancedResults) {
+        pgEnhancedResults.style.display = "none";
+        const pgWeights = document.getElementById("pgWeights");
+        if (pgWeights) pgWeights.innerHTML = "";
+    }
+    if (gridPgResults) {
+        gridPgResults.style.display = "none";
+        gridPgResults.innerHTML = "";
+    }
+    if (pgResultsPlaceholder) pgResultsPlaceholder.style.display = "block";
+
+    const statDefaults = {
+        statContributors: "N/A",
+        statLR: "N/A",
+        statLoci: "N/A",
+        statRMP: "N/A"
+    };
+    Object.entries(statDefaults).forEach(([id, value]) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value;
+    });
+
+    const placeholdersToShow = [
+        "mixturePropertiesPlaceholder",
+        "lrResultsPlaceholder",
+        "locusSummaryPlaceholder",
+        "referenceComparisonPlaceholder",
+        "caseConclusionPlaceholder"
+    ];
+    placeholdersToShow.forEach((id) => {
+        const element = document.getElementById(id);
+        if (element) {
+            element.style.display = "block";
+        }
+    });
+
+    const sectionsToHide = [
+        "locusSummaryTable",
+        "referenceComparisonContent",
+        "caseConclusionContent"
+    ];
+    sectionsToHide.forEach((id) => {
+        const element = document.getElementById(id);
+        if (element) {
+            element.style.display = "none";
+        }
+    });
+
+    const mixtureProperties = document.getElementById("mixtureProperties");
+    const lrResults = document.getElementById("lrResults");
+    if (mixtureProperties) {
+        mixtureProperties.style.display = "none";
+        mixtureProperties.innerHTML = "";
+    }
+    if (lrResults) {
+        lrResults.style.display = "none";
+        lrResults.innerHTML = "";
+    }
+
+    const locusSummaryBody = document.querySelector("#locusSummary tbody");
+    const referenceComparisonBody = document.querySelector("#referenceComparisonTable tbody");
+    if (locusSummaryBody) locusSummaryBody.innerHTML = "";
+    if (referenceComparisonBody) referenceComparisonBody.innerHTML = "";
+
+    const referenceComparisonSummary = document.getElementById("referenceComparisonSummary");
+    const referenceComparisonNotes = document.getElementById("referenceComparisonNotes");
+    const caseConclusionBox = document.getElementById("caseConclusionBox");
+    if (referenceComparisonSummary) referenceComparisonSummary.innerHTML = "";
+    if (referenceComparisonNotes) referenceComparisonNotes.innerHTML = "";
+    if (caseConclusionBox) caseConclusionBox.innerHTML = "";
+
+    ["alleleBarsCanvas", "mixtureCurveCanvas"].forEach((canvasId) => {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
+
+    const pgPlotsRow = document.getElementById("pgPlotsRow");
+    if (pgPlotsRow) {
+        pgPlotsRow.innerHTML = "";
+    }
+
+    const resultsSummaryTab = document.querySelector('#resultsTabs a[href="#summary"]');
+    if (resultsSummaryTab && window.bootstrap?.Tab) {
+        bootstrap.Tab.getOrCreateInstance(resultsSummaryTab).show();
+    }
+}
+
+function resetAnalysis() {
+    resetFileSlot("mixture");
+    resetFileSlot("suspect");
+    resetFileSlot("freq");
+    resetAnalysisParameters();
+    resetResultsUI();
+    resetProgressUI();
+
+    const qcButton = document.getElementById("qcMixtureBtn");
+    if (qcButton) {
+        qcButton.style.display = "none";
+    }
+
+    const modal = document.getElementById("deconvolutionModal");
+    if (modal) {
+        if (window.bootstrap?.Modal) {
+            const instance = bootstrap.Modal.getInstance(modal);
+            if (instance) {
+                instance.hide();
+            }
+        }
+        modal.remove();
+    }
+
+    const inputTab = document.getElementById("input-tab");
+    if (inputTab && window.bootstrap?.Tab) {
+        bootstrap.Tab.getOrCreateInstance(inputTab).show();
+    }
+}
+
+/* -------------------------------
+   QC MIXTURE
+--------------------------------*/
+async function qcMixtureFile() {
+
+    if (!uploadedFiles.mixture) {
+        alert("Upload mixture first");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", uploadedFiles.mixture);
+
+    try {
+        const res = await fetch("/api/qc_mixture", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await res.json();
+
+        if (data.valid) {
+            document.getElementById("mixtureQcIndicator").className = "qc-indicator qc-pass";
+        } else {
+            document.getElementById("mixtureQcIndicator").className = "qc-indicator qc-warning";
+        }
+
+        alert("QC complete");
+
+    } catch (err) {
+        document.getElementById("mixtureQcIndicator").className = "qc-indicator qc-fail";
+        alert("QC failed");
+    }
+}
+
+/* -------------------------------
+   RUN ANALYSIS
+--------------------------------*/
+async function runAnalysis() {
+    if (!uploadedFiles.mixture) {
+        alert("Please upload mixture file");
+        return;
+    }
+    if (!uploadedFiles.freq) {
+        alert("Please upload allele frequency JSON before running analysis");
+        return;
+    }
+
+    // Show progress UI
+    resetProgressUI();
+    rawResultsDisplayCache = null;
+    rawResultsRendered = false;
+    document.getElementById("progressCard").style.display = "block";
+    updateProgressBar({
+        progress: 0,
+        message: "Starting analysis...",
+        step: "initialize",
+        detail: "Submitting uploaded files and waiting for the server to begin the first analysis stage.",
+        status: "current"
+    });
+
+    const formData = new FormData();
+    formData.append("mixture", uploadedFiles.mixture);
+
+    if (uploadedFiles.suspect)
+        formData.append("suspect", uploadedFiles.suspect);
+
+    if (uploadedFiles.freq)
+        formData.append("freqs", uploadedFiles.freq);
+
+    formData.append("theta", document.getElementById("theta").value);
+    formData.append("kinship_hd", document.getElementById("kinship_hd").value);
+    formData.append("uaf_db_size", document.getElementById("uaf_db_size").value);
+    formData.append("frag_mode", document.getElementById("frag_mode").value);
+    formData.append("run_pg_enhanced",
+        document.getElementById("run_pg_enhanced").checked ? "true" : "false"
+    );
+
+    formData.append("run_grid_pg",
+        document.getElementById("run_grid_pg").checked ? "true" : "false"
+    );
+
+    if (document.getElementById("run_pg_enhanced").checked) {
+        formData.append("pg_enh_K", document.getElementById("pg_enh_K").value);
+        formData.append("pg_enh_iters", document.getElementById("pg_enh_iters").value);
+        formData.append("pg_enh_burn", document.getElementById("pg_enh_burn").value);
+        formData.append("pg_enh_thin", document.getElementById("pg_enh_thin").value);
+        formData.append("pg_enh_seed", document.getElementById("pg_enh_seed").value);
+    }
+
+    try {
+        const res = await fetch("/api/analyze", {
+            method: "POST",
+            body: formData
+        });
+
+        const results = await res.json();
+
+        if (results.error) throw new Error(results.error);
+
+        currentResults = results;
+
+        document.getElementById("noResults").style.display = "none";
+        document.getElementById("resultsContent").style.display = "block";
+
+        renderResults(results);
+
+    } catch (err) {
+        updateProgressBar({
+            progress: progressState.progress,
+            message: "Analysis failed",
+            step: "error",
+            detail: err.message,
+            status: "error"
+        });
+        alert("Analysis failed: " + err.message);
+    }
+}
+
+/* -------------------------------
+   RENDER RESULTS
+--------------------------------*/
+function formatScientific(val) {
+    if (val === null || val === undefined) return "N/A";
+    if (typeof val === "number") return val.toExponential(2);
+    if (!isNaN(val)) return Number(val).toExponential(2);
+    return val;
+}
+
+function formatPercentValue(val) {
+    if (val === null || val === undefined || isNaN(val)) return "N/A";
+    return (Number(val) * 100).toFixed(2) + "%";
+}
+
+function formatContributorProportionsMap(map) {
+    if (!map || typeof map !== "object") return "N/A";
+    const entries = Object.entries(map);
+    if (entries.length === 0) return "N/A";
+    return entries.map(([label, value]) => `${label} ${formatPercentValue(value)}`).join(" / ");
+}
+
+function escapeHtml(value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+}
+
+function formatPercentNumber(value, scale = 100) {
+    if (value === null || value === undefined || isNaN(value)) return "N/A";
+    return (Number(value) * scale).toFixed(1) + "%";
+}
+
+function referenceStatusLabel(status) {
+    const labels = {
+        fully_represented: "Fully represented",
+        partially_represented: "Partially represented",
+        not_represented: "Not represented",
+        not_observed_in_mixture: "Not observed in mixture"
+    };
+    return labels[status] || String(status || "N/A").replaceAll("_", " ");
+}
+
+function referenceStatusBadge(status) {
+    const badgeClass = {
+        fully_represented: "bg-success",
+        partially_represented: "bg-warning text-dark",
+        not_represented: "bg-danger",
+        not_observed_in_mixture: "bg-secondary"
+    }[status] || "bg-secondary";
+    return `<span class="badge ${badgeClass}">${escapeHtml(referenceStatusLabel(status))}</span>`;
+}
+
+function conclusionAlertClass(direction) {
+    const mapping = {
+        inclusion_supported: "alert-success",
+        exclusion_supported: "alert-warning",
+        neutral: "alert-secondary",
+        descriptive_only: "alert-info",
+        non_independent_reference: "alert-info",
+        unavailable: "alert-secondary"
+    };
+    return mapping[direction] || "alert-info";
+}
+
+function renderResults(results) {
+    if (
+        progressState.currentStep !== "finalize" ||
+        progressState.currentStatus !== "completed" ||
+        progressState.progress < 100
+    ) {
+        updateProgressBar({
+            progress: 100,
+            message: "Analysis complete!",
+            step: "finalize",
+            detail: "Results are fully rendered below and each completed analysis stage remains visible above.",
+            status: "completed"
+        });
+    }
+
+    // Show main results container
+    document.getElementById("noResults").style.display = "none";
+    document.getElementById("resultsContent").style.display = "block";
+
+    // Show stats section
+    document.getElementById("quickStats").style.display = "flex";
+
+    // Fill stats with proper null checking
+    document.getElementById("statContributors").textContent = 
+        results.contributors || results.mixture?.contributors || "N/A";
+
+    document.getElementById("statLR").textContent = 
+        formatScientific(results.lr || results.likelihood_ratio);
+
+    document.getElementById("statLoci").textContent = 
+        results.num_loci || results.mixture?.num_loci || "N/A";
+
+    document.getElementById("statRMP").textContent = 
+        formatScientific(results.rmp || results.random_match_probability);
+
+    // Defer raw results rendering so large PG/grid payloads do not freeze the page
+    const rawResultsPlaceholder = document.getElementById("rawResultsPlaceholder");
+    const rawResults = document.getElementById("rawResults");
+    if (rawResultsPlaceholder) {
+        rawResultsPlaceholder.style.display = "block";
+        const placeholderText = rawResultsPlaceholder.querySelector("p");
+        if (placeholderText) {
+            placeholderText.textContent = "Open the Data tab to load a browser-safe preview of the results.";
+        }
+    }
+    if (rawResults) {
+        rawResults.style.display = "none";
+        rawResults.textContent = "";
+    }
+    rawResultsDisplayCache = null;
+    rawResultsRendered = false;
+
+    // Show summary placeholders OFF
+    document.getElementById("mixturePropertiesPlaceholder").style.display = "none";
+    document.getElementById("lrResultsPlaceholder").style.display = "none";
+    document.getElementById("locusSummaryPlaceholder").style.display = "none";
+
+    // Show summary tables
+    document.getElementById("mixtureProperties").style.display = "table";
+    document.getElementById("lrResults").style.display = "table";
+    document.getElementById("locusSummaryTable").style.display = "block";
+
+    // Fill mixture properties table
+    const mixtureProps = document.getElementById("mixtureProperties");
+    if (mixtureProps) {
+        const ratioDisplay = results.contributor_ratio?.display ||
+            (results.ratio != null && !isNaN(results.ratio) ? `${Number(results.ratio).toFixed(2)}:1` : "N/A");
+        const proportionDisplay = formatContributorProportionsMap(results.contributor_proportions);
+        const lrMethod = results.lr_method ? String(results.lr_method).replaceAll("_", " ") : "N/A";
+        const proxyLrDisplay = results.lr_proxy != null ? formatScientific(results.lr_proxy) : "N/A";
+        const referenceSource = results.reference_comparison?.source_label ||
+            results.analysis_parameters?.files?.reference_source ||
+            "N/A";
+        const comparedLoci = results.reference_comparison?.summary?.compared_loci;
+
+        mixtureProps.innerHTML = `
+            <tr><th>Property</th><th>Value</th></tr>
+            <tr><td>Contributors</td><td>${results.contributors || results.mixture?.contributors || 'N/A'}</td></tr>
+            <tr><td>Contributor Ratio</td><td>${ratioDisplay}</td></tr>
+            <tr><td>Estimated Contributor Proportions</td><td>${proportionDisplay}</td></tr>
+            <tr><td>Reference Source</td><td>${escapeHtml(referenceSource)}</td></tr>
+            <tr><td>Reference Loci Compared</td><td>${comparedLoci ?? 'N/A'}</td></tr>
+            <tr><td>Likelihood Ratio</td><td>${formatScientific(results.lr || results.likelihood_ratio)}</td></tr>
+            <tr><td>LR Method</td><td>${lrMethod}</td></tr>
+            <tr><td>LR Proxy</td><td>${proxyLrDisplay}</td></tr>
+            <tr><td>Random Match Probability</td><td>${formatScientific(results.rmp || results.random_match_probability)}</td></tr>
+            <tr><td>Loci Analyzed</td><td>${results.num_loci || results.mixture?.num_loci || 'N/A'}</td></tr>
+        `;
+    }
+
+    // Fill LR results table
+    const lrResults = document.getElementById("lrResults");
+    if (lrResults) {
+        lrResults.innerHTML = `
+            <tr><th>Hypothesis</th><th>LR</th></tr>
+            <tr><td>Prosecution</td><td>${formatScientific(results.lr || results.likelihood_ratio)}</td></tr>
+            <tr><td>Deterministic Proxy</td><td>${results.lr_proxy != null ? formatScientific(results.lr_proxy) : "N/A"}</td></tr>
+            <tr><td>Defense</td><td>${formatScientific(results.defense_lr || 1)}</td></tr>
+        `;
+    }
+
+    // Fill locus summary if available
+    if (results.locus_summary || results.mixture?.locus_summary) {
+        const locusData = results.locus_summary || results.mixture?.locus_summary || [];
+        const tbody = document.querySelector("#locusSummary tbody");
+        if (tbody) {
+            tbody.innerHTML = '';
+            locusData.forEach(locus => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${locus.name || locus.locus || 'N/A'}</td>
+                    <td>${locus.alleles?.join(', ') || 'N/A'}</td>
+                    <td>${locus.total_coverage || locus.coverage || 'N/A'}</td>
+                    <td>${locus.max_coverage || 'N/A'}</td>
+                    <td>${locus.mean_coverage || 'N/A'}</td>
+                `;
+            });
+        }
+    }
+
+    const referenceComparison = results.reference_comparison || {};
+    const referenceComparisonPlaceholder = document.getElementById("referenceComparisonPlaceholder");
+    const referenceComparisonContent = document.getElementById("referenceComparisonContent");
+    const referenceComparisonSummary = document.getElementById("referenceComparisonSummary");
+    const referenceComparisonNotes = document.getElementById("referenceComparisonNotes");
+    const referenceComparisonBody = document.querySelector("#referenceComparisonTable tbody");
+
+    if (referenceComparison.available && referenceComparisonContent && referenceComparisonBody) {
+        const summary = referenceComparison.summary || {};
+        const notes = Array.isArray(referenceComparison.notes) ? referenceComparison.notes : [];
+        if (referenceComparisonPlaceholder) referenceComparisonPlaceholder.style.display = "none";
+        referenceComparisonContent.style.display = "block";
+
+        referenceComparisonSummary.innerHTML = `
+            <div><strong>Source:</strong> ${escapeHtml(referenceComparison.source_label || "N/A")}</div>
+            <div><strong>Compared loci:</strong> ${summary.compared_loci ?? 0} / ${summary.reference_loci ?? 0}</div>
+            <div><strong>Full / Partial / Not represented:</strong> ${summary.fully_represented_loci ?? 0} / ${summary.partially_represented_loci ?? 0} / ${summary.not_represented_loci ?? 0}</div>
+            <div><strong>Mean allele-overlap ratio:</strong> ${formatPercentNumber(summary.mean_match_ratio_compared)}</div>
+        `;
+        referenceComparisonNotes.innerHTML = notes.map(note => `<div>${escapeHtml(note)}</div>`).join("");
+
+        referenceComparisonBody.innerHTML = "";
+        (referenceComparison.rows || []).forEach(row => {
+            const tr = referenceComparisonBody.insertRow();
+            tr.innerHTML = `
+                <td>${escapeHtml(row.Locus || "N/A")}</td>
+                <td>${escapeHtml((row.ReferenceAlleles || []).join(", ") || "N/A")}</td>
+                <td>${escapeHtml((row.MixtureAlleles || []).join(", ") || "N/A")}</td>
+                <td>${escapeHtml((row.SharedAlleles || []).join(", ") || "None")}</td>
+                <td>${formatPercentNumber(row.MatchRatio)}</td>
+                <td>${referenceStatusBadge(row.Status)}</td>
+                <td>${formatPercentNumber(row.PosteriorInclusion)}</td>
+                <td>${formatScientific(row.LocusLR)}</td>
+            `;
+        });
+    } else if (referenceComparisonPlaceholder) {
+        referenceComparisonPlaceholder.style.display = "block";
+        referenceComparisonPlaceholder.querySelector("p").textContent =
+            "No reference comparison was available for this analysis.";
+        if (referenceComparisonContent) referenceComparisonContent.style.display = "none";
+    }
+
+    const caseConclusion = results.case_conclusion || {};
+    const caseConclusionPlaceholder = document.getElementById("caseConclusionPlaceholder");
+    const caseConclusionContent = document.getElementById("caseConclusionContent");
+    const caseConclusionBox = document.getElementById("caseConclusionBox");
+
+    if ((caseConclusion.overall || (caseConclusion.points || []).length > 0) && caseConclusionContent && caseConclusionBox) {
+        if (caseConclusionPlaceholder) caseConclusionPlaceholder.style.display = "none";
+        caseConclusionContent.style.display = "block";
+        const alertClass = conclusionAlertClass(caseConclusion.direction);
+        const points = Array.isArray(caseConclusion.points) ? caseConclusion.points : [];
+        caseConclusionBox.innerHTML = `
+            <div class="alert ${alertClass} mb-3">
+                <strong>${escapeHtml(caseConclusion.title || "Case Conclusion")}:</strong>
+                ${escapeHtml(caseConclusion.overall || "No conclusion available.")}
+            </div>
+            ${points.length > 0 ? `
+                <ul class="mb-0 ps-3">
+                    ${points.map(point => `<li>${escapeHtml(point)}</li>`).join("")}
+                </ul>
+            ` : ""}
+        `;
+    } else if (caseConclusionPlaceholder) {
+        caseConclusionPlaceholder.style.display = "block";
+        if (caseConclusionContent) caseConclusionContent.style.display = "none";
+    }
+
+
+/* -------------------------------
+   PG RESULTS RENDERING
+--------------------------------*/
+
+    // Enhanced PG
+    if (results.pg_enhanced) {
+
+        document.getElementById("pgResultsPlaceholder").style.display = "none";
+        document.getElementById("pgEnhancedResults").style.display = "block";
+
+        const pgDiv = document.getElementById("pgWeights");
+
+        const weights = results.pg_enhanced.weights_mean || [];
+        const trace = results.pg_enhanced.trace || {};
+        const posteriorGenotypes = results.pg_enhanced.posterior_genotypes || {};
+        const contributorStats = results.contributor_stats || [];
+        const selectedK = results.pg_enhanced.K;
+        const selectionMode = results.pg_enhanced.selection_mode || "fixed";
+        const modelSelection = results.pg_enhanced.model_selection || {};
+        const bayesianStats = results.bayesian_model_stats || results.pg_enhanced.bayesian_model_stats || {};
+        const gammaStats = results.gamma_model_stats || results.pg_enhanced.gamma_model_stats || {};
+        const dropoutStats = results.dropout_model_stats || results.pg_enhanced.dropout_model_stats || {};
+        const populationStats = results.population_model_stats || results.pg_enhanced.population_model_stats || {};
+
+        let html = `
+            <div class="alert alert-info py-2">
+                Contributor model: ${
+                    selectionMode === "auto"
+                        ? `Auto selected K = ${selectedK ?? "N/A"}`
+                        : `K = ${selectedK ?? "N/A"}`
+                }
+            </div>
+        `;
+
+        if (selectionMode === "auto" && Array.isArray(modelSelection.candidates) && modelSelection.candidates.length > 0) {
+            const candidateKs = Array.isArray(modelSelection.candidate_Ks) && modelSelection.candidate_Ks.length > 0
+                ? modelSelection.candidate_Ks.join(", ")
+                : modelSelection.candidates.map(candidate => candidate.K).join(", ");
+            html += `
+                <h6>Model Selection</h6>
+                <div class="small text-muted mb-2">
+                    Candidate source: ${escapeHtml(modelSelection.candidate_source || "auto")} |
+                    Candidate K values: ${escapeHtml(candidateKs)}
+                </div>
+                <table class='table table-sm table-striped'>
+                    <thead><tr><th>K</th><th>Status</th><th>BIC Proxy</th><th>LogL Proxy</th><th>Note</th></tr></thead>
+                    <tbody>
+                        ${modelSelection.candidates.map(candidate => `
+                            <tr${candidate.K === modelSelection.selected_K ? " class='table-primary'" : ""}>
+                                <td>${candidate.K}</td>
+                                <td>${escapeHtml(candidate.status || (candidate.error ? "failed" : "ok"))}</td>
+                                <td>${formatScientific(candidate.bic_proxy)}</td>
+                                <td>${formatScientific(candidate.logL_proxy)}</td>
+                                <td>${escapeHtml(candidate.error || candidate.loglik_source || "")}</td>
+                            </tr>
+                        `).join("")}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        html += "<h6>Contributor Weights</h6>";
+        html += "<table class='table table-sm table-striped'>";
+        html += "<thead><tr><th>Contributor</th><th>Mean Weight</th><th>Mean %</th><th>5%</th><th>50%</th><th>95%</th><th>Ratio</th></tr></thead><tbody>";
+
+        if (contributorStats.length > 0) {
+            contributorStats.forEach((row, i) => {
+                html += `
+                    <tr>
+                        <td>${row.contributor || `C${i+1}`}</td>
+                        <td>${formatScientific(row.mean_weight)}</td>
+                        <td>${row.mean_percent != null ? Number(row.mean_percent).toFixed(2) + "%" : "N/A"}</td>
+                        <td>${formatScientific(row.q05)}</td>
+                        <td>${formatScientific(row.q50)}</td>
+                        <td>${formatScientific(row.q95)}</td>
+                        <td>${formatScientific(row.ratio_to_smallest)}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            weights.forEach((w, i) => {
+                html += `
+                    <tr>
+                        <td>C${i+1}</td>
+                        <td>${formatScientific(w)}</td>
+                        <td>${formatPercentValue(w)}</td>
+                        <td>N/A</td>
+                        <td>N/A</td>
+                        <td>N/A</td>
+                        <td>N/A</td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += "</tbody></table>";
+
+        html += `
+            <h6 class="mt-4">MCMC Parameter Summary</h6>
+            <table class='table table-sm table-striped'>
+                <thead>
+                    <tr><th>Parameter</th><th>Median</th><th>5%</th><th>95%</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Scale (s)</td><td>${formatScientific(trace.s_ci?.q50)}</td><td>${formatScientific(trace.s_ci?.q05)}</td><td>${formatScientific(trace.s_ci?.q95)}</td></tr>
+                    <tr><td>Dropout (d)</td><td>${formatScientific(trace.d_ci?.q50)}</td><td>${formatScientific(trace.d_ci?.q05)}</td><td>${formatScientific(trace.d_ci?.q95)}</td></tr>
+                    <tr><td>Drop-in (r_in)</td><td>${formatScientific(trace.r_in_ci?.q50)}</td><td>${formatScientific(trace.r_in_ci?.q05)}</td><td>${formatScientific(trace.r_in_ci?.q95)}</td></tr>
+                    <tr><td>Stutter (ρ)</td><td>${formatScientific(trace.rho_ci?.q50)}</td><td>${formatScientific(trace.rho_ci?.q05)}</td><td>${formatScientific(trace.rho_ci?.q95)}</td></tr>
+                    <tr><td>Degradation (δ)</td><td>${formatScientific(trace.delta_ci?.q50)}</td><td>${formatScientific(trace.delta_ci?.q05)}</td><td>${formatScientific(trace.delta_ci?.q95)}</td></tr>
+                    <tr><td>Gamma shape (κ)</td><td>${formatScientific(trace.kappa_ci?.q50)}</td><td>${formatScientific(trace.kappa_ci?.q05)}</td><td>${formatScientific(trace.kappa_ci?.q95)}</td></tr>
+                    <tr><td>Dropout slope βcov</td><td>${formatScientific(trace.beta_cov_ci?.q50)}</td><td>${formatScientific(trace.beta_cov_ci?.q05)}</td><td>${formatScientific(trace.beta_cov_ci?.q95)}</td></tr>
+                    <tr><td>Dropout slope βlen</td><td>${formatScientific(trace.beta_len_ci?.q50)}</td><td>${formatScientific(trace.beta_len_ci?.q05)}</td><td>${formatScientific(trace.beta_len_ci?.q95)}</td></tr>
+                    <tr><td>Posterior log-likelihood</td><td>${formatScientific(trace.loglik_ci?.q50)}</td><td>${formatScientific(trace.loglik_ci?.q05)}</td><td>${formatScientific(trace.loglik_ci?.q95)}</td></tr>
+                </tbody>
+            </table>
+        `;
+
+        if (Object.keys(bayesianStats).length > 0 || Object.keys(gammaStats).length > 0 || Object.keys(dropoutStats).length > 0 || Object.keys(populationStats).length > 0) {
+            html += `
+                <h6 class="mt-4">Advanced Bayesian Model Summary</h6>
+                <table class='table table-sm table-striped'>
+                    <thead><tr><th>Component</th><th>Statistic</th><th>Value</th></tr></thead>
+                    <tbody>
+                        <tr><td>Framework</td><td>Model family</td><td>${bayesianStats.framework || "N/A"}</td></tr>
+                        <tr><td>Likelihood</td><td>Coverage model</td><td>${bayesianStats.likelihood_model || gammaStats.model || "N/A"}</td></tr>
+                        <tr><td>Likelihood</td><td>Coverage RMSE</td><td>${formatScientific(bayesianStats.coverage_rmse)}</td></tr>
+                        <tr><td>Likelihood</td><td>Coverage correlation</td><td>${formatScientific(bayesianStats.coverage_correlation)}</td></tr>
+                        <tr><td>Likelihood</td><td>Retained draws</td><td>${bayesianStats.retained_draws ?? "N/A"}</td></tr>
+                        <tr><td>Gamma</td><td>Mean κ</td><td>${formatScientific(gammaStats.kappa_mean)}</td></tr>
+                        <tr><td>Gamma</td><td>Mean overdispersion</td><td>${formatScientific(gammaStats.overdispersion_mean)}</td></tr>
+                        <tr><td>Dropout</td><td>Model</td><td>${dropoutStats.model || "N/A"}</td></tr>
+                        <tr><td>Dropout</td><td>Formula</td><td>${dropoutStats.formula || "N/A"}</td></tr>
+                        <tr><td>Dropout</td><td>Mean allele dropout</td><td>${formatScientific(dropoutStats.mean_allele_dropout_prob)}</td></tr>
+                        <tr><td>Population</td><td>Model</td><td>${populationStats.model || "N/A"}</td></tr>
+                        <tr><td>Population</td><td>θ</td><td>${formatScientific(populationStats.theta)}</td></tr>
+                        <tr><td>Population</td><td>Mean suspect prior match</td><td>${formatScientific(populationStats.suspect_prior_match_mean)}</td></tr>
+                    </tbody>
+                </table>
+            `;
+        }
+
+        const genotypeRows = Object.entries(posteriorGenotypes).map(([locus, alleles]) => `
+            <tr>
+                <td>${locus}</td>
+                <td>${alleles?.[0] ?? "N/A"}</td>
+                <td>${alleles?.[1] ?? "N/A"}</td>
+            </tr>
+        `).join("");
+
+        if (genotypeRows) {
+            html += `
+                <h6 class="mt-4">Posterior Genotypes</h6>
+                <table class='table table-sm table-striped'>
+                    <thead><tr><th>Locus</th><th>Allele 1</th><th>Allele 2</th></tr></thead>
+                    <tbody>${genotypeRows}</tbody>
+                </table>
+            `;
+        }
+
+        pgDiv.innerHTML = html;
+    }
+    else if (results.pg_enhanced_error) {
+        document.getElementById("pgResultsPlaceholder").style.display = "none";
+        document.getElementById("pgEnhancedResults").style.display = "block";
+        document.getElementById("pgWeights").innerHTML = `
+            <div class="alert alert-warning mb-0">
+                Enhanced PG failed: ${results.pg_enhanced_error}
+            </div>
+        `;
+    }
+
+    // Grid PG
+    if (results.grid_pg) {
+        document.getElementById("gridPgResults").style.display = "block";
+        const locusSections = Object.entries(results.grid_pg).map(([locus, rows]) => {
+            const bestRows = [...rows]
+                .sort((a, b) => (b.posterior || 0) - (a.posterior || 0))
+                .slice(0, 5);
+
+            return `
+                <div class="card mt-3">
+                    <div class="card-header"><strong>${locus}</strong> Grid PG Summary</div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>ρ</th>
+                                        <th>d</th>
+                                        <th>r_in</th>
+                                        <th>δ</th>
+                                        <th>LogLik</th>
+                                        <th>Posterior</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${bestRows.map(row => `
+                                        <tr>
+                                            <td>${formatScientific(row.rho)}</td>
+                                            <td>${formatScientific(row.d)}</td>
+                                            <td>${formatScientific(row.r_in)}</td>
+                                            <td>${formatScientific(row.delta)}</td>
+                                            <td>${formatScientific(row.loglik)}</td>
+                                            <td>${formatScientific(row.posterior)}</td>
+                                        </tr>
+                                    `).join("")}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        document.getElementById("gridPgResults").innerHTML = `
+            <div class="mb-2 fw-semibold">Grid PG best posterior states by locus</div>
+            ${locusSections}
+        `;
+    }
+    else if (results.grid_pg_error) {
+        document.getElementById("gridPgResults").style.display = "block";
+        document.getElementById("gridPgResults").innerHTML = `
+            <div class="alert alert-warning mb-0">
+                Grid PG failed: ${results.grid_pg_error}
+            </div>
+        `;
+    }
+
+
+/* -------------------------------
+   POSTERIOR PLOTS (FIXED)
+--------------------------------*/
+
+    if (results.pg_enhanced && results.pg_enhanced.posterior_samples) {
+
+        const samples = results.pg_enhanced.posterior_samples;
+        const pgPlotsRow = document.getElementById("pgPlotsRow");
+        pgPlotsRow.innerHTML = "";
+
+        const params = [
+            {key: "d", kind: "posterior_histogram", title: "Dropout (d)"},
+            {key: "s", kind: "posterior_histogram", title: "Scale (s)"},
+            {key: "rho", kind: "posterior_histogram", title: "Stutter (ρ)"},
+            {key: "r_in", kind: "posterior_histogram", title: "Drop-in (r_in)"},
+            {key: "delta", kind: "posterior_histogram", title: "Degradation (δ)"},
+            {key: "kappa", kind: "posterior_histogram", title: "Gamma Shape (κ)"},
+            {key: "beta_cov", kind: "posterior_histogram", title: "Dropout Coverage Slope (βcov)"},
+            {key: "beta_len", kind: "posterior_histogram", title: "Dropout Length Slope (βlen)"}
+        ];
+
+        params.forEach(async (p) => {
+
+            const values = samples[p.key];
+            if (!values || values.length === 0) return;
+
+            const col = document.createElement("div");
+            col.className = "col-md-6 mt-4";
+
+            const canvasId = "pg_" + p.key;
+
+            col.innerHTML = `
+                <div class="plot-container">
+                    <h6>${p.title} Posterior</h6>
+                    <canvas id="${canvasId}" width="500" height="280"></canvas>
+                </div>
+            `;
+
+            pgPlotsRow.appendChild(col);
+
+            const response = await fetch("/api/plot", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    kind: "posterior_histogram",
+                    data: {
+                        name: p.key,
+                        values: values
+                    }
+                })
+            });
+
+            if (!response.ok) return;
+
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext("2d");
+
+            const img = new Image();
+            img.onload = () => {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(url);
+            };
+            img.src = url;
+        });
+
+        const coverageFitRecords = results.coverage_fit || results.pg_enhanced.coverage_fit || [];
+        const locusLrRows = results.locus_lr_contributions || results.pg_enhanced.pg_lr_locus_rows || [];
+        const diagnosticPlots = [
+            {
+                key: "coverage_fit",
+                kind: "coverage_fit_scatter",
+                title: "Observed vs Expected Coverage",
+                payload: { kind: "coverage_fit_scatter", data: { records: coverageFitRecords } },
+                show: coverageFitRecords.length > 0,
+            },
+            {
+                key: "dropout_curve",
+                kind: "dropout_curve",
+                title: "Logistic Dropout Curve",
+                payload: { kind: "dropout_curve", data: { records: coverageFitRecords } },
+                show: coverageFitRecords.length > 0,
+            },
+            {
+                key: "locus_lr",
+                kind: "locus_lr_contributions",
+                title: "Per-Locus LR Contributions",
+                payload: { kind: "locus_lr_contributions", data: { rows: locusLrRows } },
+                show: locusLrRows.length > 0,
+            }
+        ];
+
+        diagnosticPlots.forEach(async (plot) => {
+            if (!plot.show) return;
+
+            const col = document.createElement("div");
+            col.className = "col-md-6 mt-4";
+
+            const canvasId = "pg_diag_" + plot.key;
+            col.innerHTML = `
+                <div class="plot-container">
+                    <h6>${plot.title}</h6>
+                    <canvas id="${canvasId}" width="500" height="280"></canvas>
+                </div>
+            `;
+            pgPlotsRow.appendChild(col);
+
+            const response = await fetch("/api/plot", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(plot.payload)
+            });
+
+            if (!response.ok) return;
+
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext("2d");
+            const img = new Image();
+            img.onload = () => {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(url);
+            };
+            img.src = url;
+        });
+
+        document.getElementById("plotsPlaceholder").style.display = "none";
+        document.getElementById("plotsContent").style.display = "block";
+    }
+
+    loadPlots(results);
+
+    const activeResultsTab = document.querySelector('#resultsTabs .nav-link.active');
+    if (activeResultsTab && activeResultsTab.getAttribute("href") === "#data") {
+        renderRawResultsPreview(true);
+    }
+}
+
+/* -------------------------------
+   TOGGLE ENHANCED PG PARAMETERS
+--------------------------------*/
+function toggleEnhancedPgParams() {
+
+    const checkbox = document.getElementById("run_pg_enhanced");
+    const paramsDiv = document.getElementById("enhancedPgParams");
+
+    if (!checkbox || !paramsDiv) return;
+
+    if (checkbox.checked) {
+        paramsDiv.style.display = "block";
+        paramsDiv.classList.add("fade-in");
+    } else {
+        paramsDiv.style.display = "none";
+    }
+}
+
+/* -------------------------------
+   LOAD PLOTS (FULLY FIXED)
+--------------------------------*/
+async function loadPlots(results) {
+    // Try to get data from different possible locations in the results object
+    const alleleRecords = results.allele_records || 
+                         results.mixture?.table || 
+                         results.table || 
+                         [];
+
+    const mixtureCurve = results.mixture_curve || 
+                        results.mixture?.curve || 
+                        results.curve || 
+                        [];
+
+    const plotsToRender = [
+        {
+            kind: "allele_bars",
+            payload: {
+                kind: "allele_bars",
+                data: {
+                    records: alleleRecords
+                }
+            },
+            canvasId: "alleleBarsCanvas"
+        },
+        {
+            kind: "mixture_curve",
+            payload: {
+                kind: "mixture_curve",
+                data: {
+                    series: mixtureCurve
+                }
+            },
+            canvasId: "mixtureCurveCanvas"
+        }
+    ];
+
+    for (const plot of plotsToRender) {
+        if (
+            (plot.kind === "allele_bars" && alleleRecords.length === 0) ||
+            (plot.kind === "mixture_curve" && mixtureCurve.length === 0)
+        ) {
+            console.warn("Skipping empty plot:", plot.kind);
+            
+            // Show placeholder message on canvas
+            const canvas = document.getElementById(plot.canvasId);
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.font = "14px Arial";
+            ctx.fillStyle = "#666";
+            ctx.textAlign = "center";
+            ctx.fillText("No data available", canvas.width/2, canvas.height/2);
+            continue;
+        }
+
+        try {
+            const response = await fetch("/api/plot", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(plot.payload)
+            });
+
+            if (!response.ok) {
+                const errText = await response.text();
+                console.error("Plot failed:", plot.kind, errText);
+                continue;
+            }
+
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+
+            const canvas = document.getElementById(plot.canvasId);
+            const ctx = canvas.getContext("2d");
+
+            const img = new Image();
+            img.onload = () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(url);
+            };
+            img.onerror = () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.font = "14px Arial";
+                ctx.fillStyle = "#666";
+                ctx.textAlign = "center";
+                ctx.fillText("Failed to load plot", canvas.width/2, canvas.height/2);
+            };
+            img.src = url;
+
+        } catch (err) {
+            console.error("Plot error:", plot.kind, err);
+        }
+    }
+
+    // Show plot section
+    document.getElementById("plotsPlaceholder").style.display = "none";
+    document.getElementById("plotsContent").style.display = "block";
+}
+/* -------------------------------
+   PDF REPORT
+--------------------------------*/
+async function generateReport() {
+    try {
+        if (!currentResults) {
+            alert("No results");
+            return;
+        }
+
+        const res = await fetch("/api/report", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ results: currentResults })
+        });
+
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || "Failed to generate report");
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "DNA_Mixture_Analysis_Report.pdf";
+        document.body.appendChild(a);
+        a.click();
+        URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+    } catch (err) {
+        alert("PDF report failed: " + err.message);
+    }
+}
+/* -------------------------------
+   EXPORT
+--------------------------------*/
+async function exportToXlsx() {
+    if (!currentResults) {
+        alert("No results");
+        return;
+    }
+
+    const res = await fetch("/api/export-xlsx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            table: currentResults.mixture?.table || []
+        })
+    });
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "results.xlsx";
+    a.click();
+}
+
+/* -------------------------------
+   DECONVOLUTION
+--------------------------------*/
+async function deconvolute() {
+    try {
+        const table = currentResults?.mixture?.table || [];
+        if (table.length === 0) {
+            alert("No mixture results available");
+            return;
+        }
+
+        const res = await fetch("/api/deconvolution", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ table, results: currentResults })
+        });
+
+        const data = await res.json();
+        if (!res.ok || data.error) {
+            throw new Error(data.error || "Deconvolution failed");
+        }
+
+        currentResults = {
+            ...(currentResults || {}),
+            deconvolution: data.deconvolution || []
+        };
+
+        displayDeconvolutionResults(currentResults.deconvolution);
+    } catch (err) {
+        alert("Deconvolution failed: " + err.message);
+    }
+}
+
+function displayDeconvolutionResults(data) {
+    let modal = document.getElementById("deconvolutionModal");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.className = "modal fade";
+        modal.id = "deconvolutionModal";
+        modal.innerHTML = `
+            <div class="modal-dialog modal-xl">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Deconvolution Results</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="deconvolutionSummary" class="mb-3"></div>
+                        <div id="deconvolutionContributorStats" class="mb-3"></div>
+                        <div id="deconvolutionContributorTableWrap" class="table-responsive mb-3" style="display:none;">
+                            <table class="table table-striped table-sm" id="deconvolutionContributorTable">
+                                <thead></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-striped table-sm" id="deconvolutionTable">
+                                <thead>
+                                    <tr>
+                                        <th>Locus</th>
+                                        <th>Rank</th>
+                                        <th>Allele</th>
+                                        <th>Coverage</th>
+                                        <th>Within-Locus Proportion</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    }
+
+    const contributorRows = Array.isArray(data?.contributor_table) ? data.contributor_table : [];
+    const rankedRows = Array.isArray(data?.allele_ranking) ? data.allele_ranking : (Array.isArray(data) ? data : []);
+    const contributorStats = Array.isArray(data?.contributor_stats) ? data.contributor_stats : [];
+    const locusCount = data?.summary?.loci || new Set(rankedRows.map(row => row.Locus)).size || new Set(contributorRows.map(row => row.Locus)).size;
+    document.getElementById("deconvolutionSummary").innerHTML = `
+        <div class="alert alert-info mb-0">
+            Deconvolution summarized ${locusCount} loci${
+                contributorStats.length > 0 ? ` using ${contributorStats.length} contributor columns.` : "."
+            }
+        </div>
+    `;
+
+    const statsDiv = document.getElementById("deconvolutionContributorStats");
+    if (contributorStats.length > 0) {
+        statsDiv.innerHTML = `
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead>
+                        <tr>
+                            <th>Contributor</th>
+                            <th>Mean Weight</th>
+                            <th>Mean %</th>
+                            <th>5%</th>
+                            <th>50%</th>
+                            <th>95%</th>
+                            <th>Ratio</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${contributorStats.map(row => `
+                            <tr>
+                                <td>${row.contributor}</td>
+                                <td>${formatScientific(row.mean_weight)}</td>
+                                <td>${row.mean_percent != null ? Number(row.mean_percent).toFixed(2) + "%" : "N/A"}</td>
+                                <td>${formatScientific(row.q05)}</td>
+                                <td>${formatScientific(row.q50)}</td>
+                                <td>${formatScientific(row.q95)}</td>
+                                <td>${formatScientific(row.ratio_to_smallest)}</td>
+                            </tr>
+                        `).join("")}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    } else {
+        statsDiv.innerHTML = "";
+    }
+
+    const contributorWrap = modal.querySelector("#deconvolutionContributorTableWrap");
+    const contributorTable = modal.querySelector("#deconvolutionContributorTable");
+    if (contributorRows.length > 0) {
+        contributorWrap.style.display = "block";
+        const contributorLabels = contributorStats.length > 0
+            ? contributorStats.map(row => row.contributor)
+            : (contributorRows[0]?.contributors || []).map(row => row.contributor);
+
+        contributorTable.querySelector("thead").innerHTML = `
+            <tr>
+                <th>Locus</th>
+                ${contributorLabels.map(label => `
+                    <th>${label} Allele 1</th>
+                    <th>${label} A1 Support</th>
+                    <th>${label} Allele 2</th>
+                    <th>${label} A2 Support</th>
+                    <th>${label} Genotype Posterior</th>
+                `).join("")}
+                <th>Observed Alleles</th>
+                <th>Total Coverage</th>
+                <th>Expected Coverage</th>
+                <th>Fit RMSE</th>
+                <th>Mean Dropout</th>
+            </tr>
+        `;
+        contributorTable.querySelector("tbody").innerHTML = contributorRows.map(row => {
+            const contributors = Array.isArray(row.contributors) ? row.contributors : [];
+            const lookup = Object.fromEntries(contributors.map(item => [item.contributor, item]));
+            return `
+                <tr>
+                    <td>${row.Locus}</td>
+                    ${contributorLabels.map(label => {
+                        const item = lookup[label] || {};
+                        return `
+                            <td>${item.allele1 ?? "N/A"}</td>
+                            <td>${item.allele1_support != null ? (Number(item.allele1_support) * 100).toFixed(1) + "%" : "N/A"}</td>
+                            <td>${item.allele2 ?? "N/A"}</td>
+                            <td>${item.allele2_support != null ? (Number(item.allele2_support) * 100).toFixed(1) + "%" : "N/A"}</td>
+                            <td>${item.posterior_prob != null ? (Number(item.posterior_prob) * 100).toFixed(2) + "%" : "N/A"}</td>
+                        `;
+                    }).join("")}
+                    <td>${row.observed_alleles || "N/A"}</td>
+                    <td>${formatScientific(row.total_coverage)}</td>
+                    <td>${formatScientific(row.expected_total_coverage)}</td>
+                    <td>${formatScientific(row.fit_rmse)}</td>
+                    <td>${row.mean_dropout_prob != null ? (Number(row.mean_dropout_prob) * 100).toFixed(2) + "%" : "N/A"}</td>
+                </tr>
+            `;
+        }).join("");
+    } else {
+        contributorWrap.style.display = "none";
+        contributorTable.querySelector("thead").innerHTML = "";
+        contributorTable.querySelector("tbody").innerHTML = "";
+    }
+
+    const tbody = modal.querySelector("#deconvolutionTable tbody");
+    tbody.innerHTML = rankedRows.map(row => `
+        <tr>
+            <td>${row.Locus}</td>
+            <td>${row.Rank ?? "N/A"}</td>
+            <td>${row.Allele}</td>
+            <td>${formatScientific(row.Coverage)}</td>
+            <td>${row.Proportion != null ? (Number(row.Proportion) * 100).toFixed(2) + "%" : "N/A"}</td>
+        </tr>
+    `).join("");
+
+    new bootstrap.Modal(modal).show();
+}
+
+/* -------------------------------
+   PROGRESS BAR
+--------------------------------*/
+function updateProgressBar(progress, message) {
+    const payload = normalizeProgressPayload(progress, message);
+    const card = document.getElementById("progressCard");
+    const bar = document.getElementById("progressBar");
+    const stageBadge = document.getElementById("progressStageBadge");
+    const currentTitle = document.getElementById("progressCurrentTitle");
+    const currentDetail = document.getElementById("progressCurrentDetail");
+    const progressMessage = document.getElementById("progressMessage");
+
+    if (card && card.style.display === "none") {
+        card.style.display = "block";
+    }
+
+    updateProgressState(payload);
+    recordProgressEvent(payload);
+
+    if (bar) {
+        bar.style.width = payload.progress + "%";
+        bar.innerHTML = `<span class="fw-bold">${payload.progress}%</span>`;
+    }
+    if (stageBadge) {
+        const badgeStatus = progressStatusClass(payload.status);
+        stageBadge.className = `progress-stage-badge ${badgeStatus}`;
+        stageBadge.innerHTML = `<i class="fas ${progressStatusIcon(badgeStatus)} me-1"></i>${progressStatusLabel(badgeStatus)}`;
+    }
+    if (currentTitle) {
+        currentTitle.textContent = progressState.currentTitle;
+    }
+    if (currentDetail) {
+        currentDetail.textContent = progressState.currentDetail;
+    }
+    if (progressMessage) {
+        progressMessage.innerHTML = `<i class="fas fa-info-circle me-1"></i>${escapeHtml(progressState.message)}`;
+    }
+
+    setProgressBarAppearance(payload.status, payload.progress);
+    renderProgressSteps();
+    renderProgressHistory();
+}
+</script>
+</body>
+</html>

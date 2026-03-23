@@ -431,9 +431,9 @@ def build_wix_source(source_dir: Path, output_path: Path) -> Path:
     program_files_id = "ProgramFiles64Folder" if wix_architecture() in {"x64", "arm64"} else "ProgramFilesFolder"
     program_files_dir = ET.SubElement(target_dir, f"{{{ns}}}Directory", {"Id": program_files_id})
     install_dir = ET.SubElement(program_files_dir, f"{{{ns}}}Directory", {"Id": "INSTALLFOLDER", "Name": APP_NAME})
-    program_menu_dir = ET.SubElement(target_dir, f"{{{ns}}}Directory", {"Id": "ProgramMenuFolder"})
+    program_menu_dir = ET.SubElement(target_dir, f"{{{ns}}}Directory", {"Id": "CommonProgramsFolder"})
     ET.SubElement(program_menu_dir, f"{{{ns}}}Directory", {"Id": "ApplicationProgramsFolder", "Name": APP_NAME})
-    ET.SubElement(target_dir, f"{{{ns}}}Directory", {"Id": "DesktopFolder"})
+    ET.SubElement(target_dir, f"{{{ns}}}Directory", {"Id": "CommonDesktopFolder"})
 
     component_ids: list[str] = []
 
@@ -488,7 +488,7 @@ def build_wix_source(source_dir: Path, output_path: Path) -> Path:
     )
     component_ids.append("StartMenuShortcut")
 
-    desktop_ref = ET.SubElement(product, f"{{{ns}}}DirectoryRef", {"Id": "DesktopFolder"})
+    desktop_ref = ET.SubElement(product, f"{{{ns}}}DirectoryRef", {"Id": "CommonDesktopFolder"})
     desktop_component = ET.SubElement(desktop_ref, f"{{{ns}}}Component", {"Id": "DesktopShortcut", "Guid": "*"})
     ET.SubElement(
         desktop_component,

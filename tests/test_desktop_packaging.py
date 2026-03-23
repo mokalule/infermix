@@ -88,6 +88,8 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("DesktopShortcut", wix_text)
         self.assertIn("InferMix.exe", wix_text)
         self.assertIn("ProductFeature", wix_text)
+        self.assertIn('Id="CommonProgramsFolder"', wix_text)
+        self.assertIn('Id="CommonDesktopFolder"', wix_text)
 
 
 if __name__ == "__main__":

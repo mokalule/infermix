@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-13]
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     runs-on: ${{ matrix.os }}
 
@@ -61,10 +61,19 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install wixtoolset --version=3.14.1 -y
-          $wixPath = "C:\Program Files (x86)\WiX Toolset v3.14\bin"
-          if (!(Test-Path $wixPath)) {
-            $wixPath = "C:\Program Files (x86)\WiX Toolset v3.11\bin"
+          $candidatePaths = @(
+            "C:\Program Files (x86)\WiX Toolset v3.14\bin",
+            "C:\Program Files (x86)\WiX Toolset v3.11\bin",
+            "C:\Program Files\WiX Toolset v3.14\bin",
+            "C:\Program Files\WiX Toolset v3.11\bin"
+          )
+          $wixPath = $candidatePaths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $wixPath) {
+            choco install wixtoolset -y
+            $wixPath = $candidatePaths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $wixPath) {
+            throw "WiX Toolset was not found after installation."
           }
           Add-Content -Path $env:GITHUB_PATH -Value $wixPath
 
@@ -74,9 +83,11 @@ jobs:
           python -m pip install -r requirements-desktop.txt
 
       - name: Build Rust extension into the build environment
+        shell: bash
         run: |
           cd rust_ext
-          maturin develop --release
+          maturin build --release --interpreter python
+          python -m pip install --force-reinstall target/wheels/*.whl
 
       - name: Build desktop bundle and native installer
         run: python packaging/build_desktop.py --clean

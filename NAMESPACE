@@ -4,8 +4,55 @@ useDynLib(infermix, .registration = TRUE)
 importFrom(jsonlite, fromJSON)
 importFrom(jsonlite, toJSON)
 importFrom(jsonlite, unbox)
+importFrom(stats, median, quantile, sd, var, cor, lm, coef, setNames)
+importFrom(utils, read.csv, head)
 
+# Reading inputs
+export(infermix_read_mixture)
+export(infermix_read_reference)
+export(infermix_read_freqs)
+
+# Quality control
+export(infermix_qc)
+export(infermix_qc_summary)
+export(infermix_qc_pg)
+
+# Frequencies and population statistics
+export(infermix_check_frequencies)
+export(infermix_rmp)
+export(infermix_uaf_adjust)
+
+# Deterministic interpretation
+export(infermix_noc)
+export(infermix_mixture_proportions)
+export(infermix_locus_diagnostics)
+export(infermix_degradation)
+export(infermix_complexity)
+export(infermix_advanced_interpretation)
+
+# Probabilistic genotyping
+export(infermix_pg)
+export(infermix_pg_defaults)
+export(infermix_grid)
+
+# Diagnostics
+export(infermix_combine_chains)
+export(infermix_convergence_warnings)
+export(infermix_split_rhat)
+export(infermix_ess)
+
+# Likelihood ratio and conclusion
+export(infermix_lr_strength)
+export(infermix_lr_text)
+export(infermix_reference_comparison)
+export(infermix_case_conclusion)
+
+# One-call entry point
+export(infermix_analyze)
+S3method(print, infermix_analysis)
+
+# Low-level backend access
 export(infermix_backend_info)
+export(infermix_rust_call)
 export(scalar)
 export(unbox_deep)
-export(infermix_rust_call)

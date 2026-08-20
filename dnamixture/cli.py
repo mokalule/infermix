@@ -2,8 +2,10 @@
 import argparse
 import json
 import os
+import sys
 import pandas as pd
 from dnamixture.mixture_analysis import DNAMixtureAnalyzer
+from dnamixture.report_generator import generate_report
 
 
 # ---------- helpers ----------
@@ -15,26 +17,6 @@ def _load_csv(path: str) -> pd.DataFrame:
     return df
 
 
-def _build_fallback_freqs(mix_df: pd.DataFrame, maf: float = 0.01) -> dict:
-    """
-    Create a conservative allele-frequency dict per locus from the mixture alleles only.
-    - Equal-within-locus baseline
-    - Apply a minimum allele frequency (maf) per allele
-    - Renormalize to sum to 1 within locus
-    """
-    freqs = {}
-    for locus, g in mix_df.groupby("Locus"):
-        alleles = sorted(map(str, g["Allele"].unique()))
-        if not alleles:
-            continue
-        k = max(1, len(alleles))
-        base = 1.0 / k
-        vals = {a: max(base, maf) for a in alleles}
-        s = sum(vals.values())
-        freqs[locus] = {a: v / s for a, v in vals.items()}
-    return freqs
-
-
 # ---------- CLI ----------
 def main():
     p = argparse.ArgumentParser(prog="dnamixture", description="DNA mixture analysis")
@@ -44,8 +26,10 @@ def main():
                    help="Suspect genotype CSV (wide Allele_1/2 or long Locus/Allele)")
     p.add_argument("--suspect-info", required=False, default="",
                    help="Suspect details CSV to embed in the report (optional)")
-    p.add_argument("--freqs", required=False, default=None,
-                   help="Allele frequency JSON (optional). If omitted, a fallback is used.")
+    p.add_argument("--freqs", required=True,
+                   help="Allele frequency JSON (required). InferMix computes frequency-backed "
+                        "statistics only from uploaded population data; it never substitutes "
+                        "synthesised frequencies.")
     p.add_argument("--report", required=False, default="mixture_report.pdf",
                    help="Output PDF report filename")
     p.add_argument("--theta", type=float, default=0.01,
@@ -56,26 +40,34 @@ def main():
                    help="Run fully probabilistic genotyping engine")
     p.add_argument("--pg-K", type=int, default=2,
                    help="Number of contributors for PG (default 2)")
-    p.add_argument("--pg-iters", type=int, default=3500,
-                   help="Total MCMC iterations")
-    p.add_argument("--pg-burn", type=int, default=1200,
-                   help="Burn-in iterations")
+    p.add_argument("--pg-iters", type=int, default=30000,
+                   help="Total MCMC iterations (default 30000; shorter runs are "
+                        "reported as non-converged)")
+    p.add_argument("--pg-burn", type=int, default=10000,
+                   help="Burn-in iterations (default 10000)")
     p.add_argument("--pg-thin", type=int, default=5,
                    help="Thinning interval")
+    p.add_argument("--pg-seed", type=int, default=1337,
+                   help="PRNG seed for the PG sampler (default 1337)")
+    p.add_argument("--pg-chains", type=int, default=4,
+                   help="Independent MCMC chains for R-hat / ESS diagnostics (default 4)")
     p.add_argument("--pg-theta", type=float, default=None,
                    help="θ for PG (default: use --theta)")
 
-    # ---- Deconvolution flags (multinomial) ----
+    # ---- Grid PG deconvolution flags ----
     p.add_argument("--deconv", action="store_true",
-                   help="Run Bayesian deconvolution (multinomial peak counts)")
-    p.add_argument("--deconv-K", type=int, default=2,
-                   help="Number of contributors for deconvolution (default 2)")
-    p.add_argument("--deconv-iters", type=int, default=2500,
-                   help="Total iterations for deconvolution sampler")
-    p.add_argument("--deconv-burn", type=int, default=800,
-                   help="Burn-in iterations for deconvolution sampler")
-    p.add_argument("--deconv-theta", type=float, default=None,
-                   help="θ for deconvolution (default: use --theta)")
+                   help="Run grid-based probabilistic deconvolution (Grid PG engine)")
+    p.add_argument("--deconv-kappa", type=float, default=15.0,
+                   help="Gamma dispersion (kappa) for the Grid PG engine (default 15.0)")
+    p.add_argument("--deconv-no-refine", action="store_true",
+                   help="Disable adaptive grid refinement in the Grid PG engine")
+    # Retained for backward compatibility with the removed multinomial sampler.
+    # The Grid PG engine enumerates a parameter grid per locus instead of running an
+    # MCMC chain, so these have no effect; warn rather than silently ignore them.
+    p.add_argument("--deconv-K", type=int, default=None, help=argparse.SUPPRESS)
+    p.add_argument("--deconv-iters", type=int, default=None, help=argparse.SUPPRESS)
+    p.add_argument("--deconv-burn", type=int, default=None, help=argparse.SUPPRESS)
+    p.add_argument("--deconv-theta", type=float, default=None, help=argparse.SUPPRESS)
 
     # ---- Optional metadata for the report header ----
     p.add_argument("--lab-name", default="", help="Testing laboratory name")
@@ -107,40 +99,58 @@ def main():
         suspect_df = pd.read_csv(args.suspect)
         analyzer.compare_to_suspect(suspect_df)
 
-    # ---------- allele frequencies ----------
-    if args.freqs and os.path.exists(args.freqs):
-        with open(args.freqs, "r", encoding="utf-8") as fh:
-            allele_freqs = json.load(fh)
-        analyzer.results["freq_source"] = os.path.basename(args.freqs)
-    else:
-        allele_freqs = _build_fallback_freqs(mix, maf=0.01)
-        analyzer.results["freq_source"] = "Fallback (equal within-locus; maf=0.01)"
+    # ---------- allele frequencies (required) ----------
+    if not os.path.exists(args.freqs):
+        p.error(f"--freqs file not found: {args.freqs}")
+    with open(args.freqs, "r", encoding="utf-8") as fh:
+        allele_freqs = json.load(fh)
+    if not isinstance(allele_freqs, dict) or not allele_freqs:
+        p.error(f"--freqs must contain a non-empty JSON object mapping loci to allele frequencies: {args.freqs}")
+    analyzer.results["freq_source"] = os.path.basename(args.freqs)
 
     analyzer.compute_probabilities(allele_freqs=allele_freqs, theta=args.theta)
+    analyzer.compute_advanced_interpretation(allele_freqs=allele_freqs)
 
     # ---------- probabilistic genotyping (optional) ----------
     if args.pg:
         pg_theta = args.pg_theta if args.pg_theta is not None else args.theta
-        # This method should exist on your analyzer (stub if needed)
-        analyzer.run_probabilistic_genotyping(
+        analyzer.run_pg_enhanced(
+            allele_freqs=allele_freqs,
+            theta=pg_theta,
             K=args.pg_K,
             iters=args.pg_iters,
             burn=args.pg_burn,
             thin=args.pg_thin,
-            theta=pg_theta,
+            seed=args.pg_seed,
+            suspect_profile=suspect_df,
+            chains=args.pg_chains,
         )
 
-
-    # ---------- deconvolution (optional) ----------
+    # ---------- grid PG deconvolution (optional) ----------
     if args.deconv:
-        d_theta = args.deconv_theta if args.deconv_theta is not None else args.theta
-        analyzer.run_deconvolution(
+        stale = [
+            name
+            for name, value in (
+                ("--deconv-K", args.deconv_K),
+                ("--deconv-iters", args.deconv_iters),
+                ("--deconv-burn", args.deconv_burn),
+                ("--deconv-theta", args.deconv_theta),
+            )
+            if value is not None
+        ]
+        if stale:
+            print(
+                "warning: "
+                + ", ".join(stale)
+                + " no longer apply. Deconvolution now uses the Grid PG engine, which "
+                  "enumerates a per-locus parameter grid rather than running an MCMC "
+                  "chain. Use --deconv-kappa / --deconv-no-refine instead.",
+                file=sys.stderr,
+            )
+        analyzer.run_grid_pg(
             allele_freqs=allele_freqs,
-            K=args.deconv_K,
-            iters=args.deconv_iters,
-            burn_in=args.deconv_burn,
-            theta=d_theta,
-            suspect_profile=suspect_df,
+            kappa=args.deconv_kappa,
+            refine=not args.deconv_no_refine,
         )
 
     # ---------- report metadata ----------
@@ -168,7 +178,22 @@ def main():
         "Disposition": args.disposition,
     }
 
-    analyzer.generate_full_report(args.report, case_meta=meta)
+    # ---------- report ----------
+    results = analyzer.export_results()
+    results["case_metadata"] = {k: v for k, v in meta.items() if str(v).strip()}
+    results.setdefault("analysis_parameters", {})["files"] = {
+        "mixture_file": os.path.basename(args.mixture),
+        "reference_file": os.path.basename(args.suspect) if args.suspect else None,
+        "reference_source": "uploaded_csv" if suspect_df is not None else None,
+        "frequency_file": os.path.basename(args.freqs),
+        "frequency_source": "uploaded_json",
+    }
+
+    buf = generate_report(results)
+    buf.seek(0)
+    with open(args.report, "wb") as fh:
+        fh.write(buf.read())
+    print(f"Wrote report: {args.report}")
 
 
 if __name__ == "__main__":

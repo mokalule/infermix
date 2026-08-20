@@ -1,0 +1,211 @@
+{
+ "advanced_interpretation": {
+  "available": true,
+  "complexity": {
+   "combined_probability_of_exclusion": 0.998161734375,
+   "combined_probability_of_inclusion": 0.0018382656249999992,
+   "complexity_index": 1.0,
+   "complexity_label": "very high complexity",
+   "cpe_loci_used": 3,
+   "cpe_method": "RMNE: CPE = 1 - prod((sum observed allele freqs)^2)",
+   "informative_loci": 3,
+   "loci": 3,
+   "max_alleles_per_locus": 6,
+   "mean_alleles_per_locus": 6.0,
+   "mean_expected_heterozygosity": 0.5149999999999999,
+   "multi_allelic_fraction": 1.0,
+   "multi_allelic_loci": 3
+  },
+  "degradation": {
+   "available": true,
+   "correlation": -0.5348156376158865,
+   "degradation_level": "moderate",
+   "intercept": 7.77828619607001,
+   "model": "log(coverage) ~ fragment_size (OLS)",
+   "points": 18,
+   "retention_per_100bp": 0.4567699680452893,
+   "scatter": [
+    {
+     "coverage": 900.0,
+     "locus": "D3S1358",
+     "size": 140.0
+    },
+    {
+     "coverage": 850.0,
+     "locus": "D3S1358",
+     "size": 150.0
+    },
+    {
+     "coverage": 600.0,
+     "locus": "D3S1358",
+     "size": 160.0
+    },
+    {
+     "coverage": 550.0,
+     "locus": "D3S1358",
+     "size": 170.0
+    },
+    {
+     "coverage": 300.0,
+     "locus": "D3S1358",
+     "size": 180.0
+    },
+    {
+     "coverage": 280.0,
+     "locus": "D3S1358",
+     "size": 190.0
+    },
+    {
+     "coverage": 890.0,
+     "locus": "FGA",
+     "size": 200.0
+    },
+    {
+     "coverage": 870.0,
+     "locus": "FGA",
+     "size": 210.0
+    },
+    {
+     "coverage": 620.0,
+     "locus": "FGA",
+     "size": 220.0
+    },
+    {
+     "coverage": 530.0,
+     "locus": "FGA",
+     "size": 230.0
+    },
+    {
+     "coverage": 320.0,
+     "locus": "FGA",
+     "size": 240.0
+    },
+    {
+     "coverage": 290.0,
+     "locus": "FGA",
+     "size": 250.0
+    },
+    {
+     "coverage": 880.0,
+     "locus": "vWA",
+     "size": 160.0
+    },
+    {
+     "coverage": 860.0,
+     "locus": "vWA",
+     "size": 170.0
+    },
+    {
+     "coverage": 610.0,
+     "locus": "vWA",
+     "size": 180.0
+    },
+    {
+     "coverage": 540.0,
+     "locus": "vWA",
+     "size": 190.0
+    },
+    {
+     "coverage": 310.0,
+     "locus": "vWA",
+     "size": 200.0
+    },
+    {
+     "coverage": 300.0,
+     "locus": "vWA",
+     "size": 210.0
+    }
+   ],
+   "size_basis": "repeat*10bp",
+   "slope": -0.007835753670106683
+  },
+  "headline": [
+   "Estimated minimum of 3 contributor(s) by Maximum Allele Count (well supported).",
+   "Minor:major mixture proportion was not estimated: Mixture-proportion estimation uses a two-person model and is not reported for an estimated 3 contributors. Use the probabilistic-genotyping contributor weights instead.",
+   "Mixture complexity assessed as very high complexity.",
+   "Combined probability of exclusion (RMNE) = 0.998162.",
+   "Template degradation appears moderate (signal retention ~46% per 100 bp)."
+  ],
+  "locus_diagnostics": {
+   "flag_count": 3,
+   "rows": [
+    {
+     "Locus": "D3S1358",
+     "alleles": 6,
+     "flags": [
+      "multi_allelic"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 900.0,
+     "min_coverage": 280.0,
+     "peak_height_ratio": 0.9444444444444444,
+     "total_coverage": 3480.0
+    },
+    {
+     "Locus": "FGA",
+     "alleles": 6,
+     "flags": [
+      "multi_allelic"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 890.0,
+     "min_coverage": 290.0,
+     "peak_height_ratio": 0.9775280898876404,
+     "total_coverage": 3520.0
+    },
+    {
+     "Locus": "vWA",
+     "alleles": 6,
+     "flags": [
+      "multi_allelic"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 880.0,
+     "min_coverage": 300.0,
+     "peak_height_ratio": 0.9772727272727273,
+     "total_coverage": 3500.0
+    }
+   ],
+   "summary": {
+    "elevated_stutter_loci": 0,
+    "imbalanced_loci": 0,
+    "loci": 3,
+    "low_coverage_loci": 0,
+    "max_back_stutter_ratio": null,
+    "mean_back_stutter_ratio": null,
+    "mean_peak_height_ratio": 0.9664150872016041,
+    "min_peak_height_ratio": 0.9444444444444444
+   }
+  },
+  "mixture_proportions": {
+   "available": false,
+   "estimated_min_contributors": 3,
+   "model_limit": 2,
+   "reason": "Mixture-proportion estimation uses a two-person model and is not reported for an estimated 3 contributors. Use the probabilistic-genotyping contributor weights instead."
+  },
+  "number_of_contributors": {
+   "allele_count_distribution": {
+    "6": 3
+   },
+   "confidence": "well supported",
+   "driving_loci": [
+    "D3S1358",
+    "FGA",
+    "vWA"
+   ],
+   "estimated_min_contributors": 3,
+   "loci_evaluated": 3,
+   "max_alleles_at_a_locus": 6,
+   "mean_alleles_per_locus": 6.0,
+   "method": "Maximum Allele Count (MAC)",
+   "total_allele_count": 18
+  }
+ },
+ "deterministic_deconvolution": {
+  "available": false,
+  "estimated_min_contributors": 3,
+  "model_limit": 2,
+  "reason": "Deterministic deconvolution uses a two-person model and is not reported for an estimated 3 contributors. Use the probabilistic-genotyping contributor weights instead."
+ },
+ "estimated_min_contributors": 3
+}

@@ -100,11 +100,6 @@ def _normalize_allele_freqs_with_meta(
     return normalized, tuple(sorted(set(skipped_empty_loci)))
 
 
-def normalize_allele_freqs(allele_freqs: Optional[Mapping]) -> AlleleFreqs:
-    normalized, _ = _normalize_allele_freqs_with_meta(allele_freqs, skip_empty_loci=False)
-    return normalized
-
-
 def _iter_profile_alleles(profile: object):
     if profile is None:
         return

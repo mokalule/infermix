@@ -1,0 +1,48 @@
+TARGET_DIR = $(CURDIR)/rust/target
+LIBDIR = $(TARGET_DIR)/$(TARGET)release
+STATLIB = $(LIBDIR)/libinfermix.a
+PKG_LIBS = -L$(LIBDIR) -linfermix
+
+# Build for the architecture R itself was built for, rather than assuming the
+# Rust host default. On a machine where R is arm64 but rustc defaults to x86_64
+# (or the reverse) the archive would otherwise be silently unusable at link time.
+CARGO_ARCH = $(shell "$(R_HOME)/bin/Rscript" -e 'cat(R.version$$arch)' 2>/dev/null)
+UNAME_S = $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+  ifeq ($(CARGO_ARCH),aarch64)
+    TARGET = aarch64-apple-darwin/
+    CARGO_TARGET_FLAG = --target=aarch64-apple-darwin
+  else
+    TARGET = x86_64-apple-darwin/
+    CARGO_TARGET_FLAG = --target=x86_64-apple-darwin
+  endif
+endif
+
+all: C_clean
+
+$(SHLIB): $(STATLIB)
+
+# Always invoke cargo. The rule has no prerequisite list that make could use to
+# decide staleness, so without this make would skip the rebuild whenever the
+# archive merely exists -- silently linking an out-of-date library after a source
+# change. Cargo does its own incremental check, so this stays cheap.
+.PHONY: $(STATLIB) C_clean clean
+
+# Reuse the user's cargo registry cache when there is one. Pointing CARGO_HOME at
+# a scratch directory and deleting it afterwards (the usual CRAN-friendly recipe)
+# forces a full registry download on every single build, so an offline machine --
+# or a momentary DNS failure -- breaks installation outright.
+CARGO_HOME_DIR = $(or $(CARGO_HOME),$(HOME)/.cargo)
+
+$(STATLIB):
+	export CARGO_HOME="$(CARGO_HOME_DIR)" && \
+	export PATH="$(PATH):$(HOME)/.cargo/bin" && \
+	cargo build --lib --release --locked \
+	    --manifest-path=$(CURDIR)/rust/Cargo.toml \
+	    --target-dir $(TARGET_DIR) $(CARGO_TARGET_FLAG)
+
+C_clean:
+	rm -Rf $(SHLIB) $(OBJECTS)
+
+clean:
+	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS) $(TARGET_DIR)

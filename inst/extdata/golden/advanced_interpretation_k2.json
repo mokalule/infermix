@@ -1,0 +1,335 @@
+{
+ "advanced_interpretation": {
+  "available": true,
+  "complexity": {
+   "combined_probability_of_exclusion": 0.9999999492905722,
+   "combined_probability_of_inclusion": 5.0709427749024904e-08,
+   "complexity_index": 0.0,
+   "complexity_label": "single-source / simple",
+   "cpe_loci_used": 8,
+   "cpe_method": "RMNE: CPE = 1 - prod((sum observed allele freqs)^2)",
+   "informative_loci": 8,
+   "loci": 8,
+   "max_alleles_per_locus": 2,
+   "mean_alleles_per_locus": 2.0,
+   "mean_expected_heterozygosity": 0.5149999999999999,
+   "multi_allelic_fraction": 0.0,
+   "multi_allelic_loci": 0
+  },
+  "degradation": {
+   "available": true,
+   "correlation": -0.16161539024887642,
+   "degradation_level": "mild",
+   "intercept": 7.0026136614712104,
+   "model": "log(coverage) ~ fragment_size (OLS)",
+   "points": 16,
+   "retention_per_100bp": 0.900398107448129,
+   "scatter": [
+    {
+     "coverage": 1380.0,
+     "locus": "D18S51",
+     "size": 140.0
+    },
+    {
+     "coverage": 620.0,
+     "locus": "D18S51",
+     "size": 170.0
+    },
+    {
+     "coverage": 1440.0,
+     "locus": "D21S11",
+     "size": 280.0
+    },
+    {
+     "coverage": 560.0,
+     "locus": "D21S11",
+     "size": 300.0
+    },
+    {
+     "coverage": 1400.0,
+     "locus": "D3S1358",
+     "size": 150.0
+    },
+    {
+     "coverage": 600.0,
+     "locus": "D3S1358",
+     "size": 160.0
+    },
+    {
+     "coverage": 1400.0,
+     "locus": "D5S818",
+     "size": 110.0
+    },
+    {
+     "coverage": 600.0,
+     "locus": "D5S818",
+     "size": 120.0
+    },
+    {
+     "coverage": 1320.0,
+     "locus": "D8S1179",
+     "size": 130.0
+    },
+    {
+     "coverage": 680.0,
+     "locus": "D8S1179",
+     "size": 140.0
+    },
+    {
+     "coverage": 1420.0,
+     "locus": "FGA",
+     "size": 220.0
+    },
+    {
+     "coverage": 580.0,
+     "locus": "FGA",
+     "size": 240.0
+    },
+    {
+     "coverage": 1340.0,
+     "locus": "TH01",
+     "size": 70.0
+    },
+    {
+     "coverage": 660.0,
+     "locus": "TH01",
+     "size": 90.0
+    },
+    {
+     "coverage": 1360.0,
+     "locus": "vWA",
+     "size": 170.0
+    },
+    {
+     "coverage": 640.0,
+     "locus": "vWA",
+     "size": 180.0
+    }
+   ],
+   "size_basis": "repeat*10bp",
+   "slope": -0.0010491827185300276
+  },
+  "headline": [
+   "Estimated minimum of 1 contributor(s) by Maximum Allele Count (single-source consistent).",
+   "Mixture complexity assessed as single-source / simple.",
+   "Combined probability of exclusion (RMNE) = 1.",
+   "Template degradation appears mild (signal retention ~90% per 100 bp)."
+  ],
+  "locus_diagnostics": {
+   "flag_count": 8,
+   "rows": [
+    {
+     "Locus": "D18S51",
+     "alleles": 2,
+     "flags": [
+      "imbalance"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 1380.0,
+     "min_coverage": 620.0,
+     "peak_height_ratio": 0.4492753623188406,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "D21S11",
+     "alleles": 2,
+     "flags": [
+      "imbalance"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 1440.0,
+     "min_coverage": 560.0,
+     "peak_height_ratio": 0.3888888888888889,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "D3S1358",
+     "alleles": 2,
+     "flags": [
+      "imbalance"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 1400.0,
+     "min_coverage": 600.0,
+     "peak_height_ratio": 0.42857142857142855,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "D5S818",
+     "alleles": 2,
+     "flags": [
+      "imbalance"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 1400.0,
+     "min_coverage": 600.0,
+     "peak_height_ratio": 0.42857142857142855,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "D8S1179",
+     "alleles": 2,
+     "flags": [
+      "imbalance"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 1320.0,
+     "min_coverage": 680.0,
+     "peak_height_ratio": 0.5151515151515151,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "FGA",
+     "alleles": 2,
+     "flags": [
+      "imbalance"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 1420.0,
+     "min_coverage": 580.0,
+     "peak_height_ratio": 0.4084507042253521,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "TH01",
+     "alleles": 2,
+     "flags": [
+      "imbalance"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 1340.0,
+     "min_coverage": 660.0,
+     "peak_height_ratio": 0.4925373134328358,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "vWA",
+     "alleles": 2,
+     "flags": [
+      "imbalance"
+     ],
+     "max_back_stutter_ratio": null,
+     "max_coverage": 1360.0,
+     "min_coverage": 640.0,
+     "peak_height_ratio": 0.47058823529411764,
+     "total_coverage": 2000.0
+    }
+   ],
+   "summary": {
+    "elevated_stutter_loci": 0,
+    "imbalanced_loci": 8,
+    "loci": 8,
+    "low_coverage_loci": 0,
+    "max_back_stutter_ratio": null,
+    "mean_back_stutter_ratio": null,
+    "mean_peak_height_ratio": 0.4477543595568009,
+    "min_peak_height_ratio": 0.3888888888888889
+   }
+  },
+  "mixture_proportions": {
+   "available": true,
+   "basis": "insufficient_resolution",
+   "informative_loci": 0,
+   "major_proportion": null,
+   "method": "Coverage-based minor:major split (4-allele loci preferred)",
+   "minor_proportion": null,
+   "per_locus": [
+    {
+     "Locus": "D18S51",
+     "alleles": 2,
+     "informative": false,
+     "minor_fraction": 0.31,
+     "ratio_major_minor": 2.225806451612903,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "D21S11",
+     "alleles": 2,
+     "informative": false,
+     "minor_fraction": 0.28,
+     "ratio_major_minor": 2.571428571428571,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "D3S1358",
+     "alleles": 2,
+     "informative": false,
+     "minor_fraction": 0.3,
+     "ratio_major_minor": 2.3333333333333335,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "D5S818",
+     "alleles": 2,
+     "informative": false,
+     "minor_fraction": 0.3,
+     "ratio_major_minor": 2.3333333333333335,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "D8S1179",
+     "alleles": 2,
+     "informative": false,
+     "minor_fraction": 0.34,
+     "ratio_major_minor": 1.9411764705882348,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "FGA",
+     "alleles": 2,
+     "informative": false,
+     "minor_fraction": 0.29,
+     "ratio_major_minor": 2.4482758620689657,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "TH01",
+     "alleles": 2,
+     "informative": false,
+     "minor_fraction": 0.33,
+     "ratio_major_minor": 2.03030303030303,
+     "total_coverage": 2000.0
+    },
+    {
+     "Locus": "vWA",
+     "alleles": 2,
+     "informative": false,
+     "minor_fraction": 0.32,
+     "ratio_major_minor": 2.1249999999999996,
+     "total_coverage": 2000.0
+    }
+   ],
+   "ratio_display": null,
+   "spread": {
+    "mean": null,
+    "n": 0,
+    "q05": null,
+    "q50": null,
+    "q95": null
+   }
+  },
+  "number_of_contributors": {
+   "allele_count_distribution": {
+    "2": 8
+   },
+   "confidence": "single-source consistent",
+   "driving_loci": [
+    "D18S51",
+    "D21S11",
+    "D3S1358",
+    "D5S818",
+    "D8S1179",
+    "FGA",
+    "TH01",
+    "vWA"
+   ],
+   "estimated_min_contributors": 1,
+   "loci_evaluated": 8,
+   "max_alleles_at_a_locus": 2,
+   "mean_alleles_per_locus": 2.0,
+   "method": "Maximum Allele Count (MAC)",
+   "total_allele_count": 16
+  }
+ },
+ "estimated_min_contributors": 1
+}

@@ -1,0 +1,22 @@
+Package: infermix
+Type: Package
+Title: Forensic DNA Mixture Interpretation
+Version: 0.1.0
+Authors@R: person("Moses", "Kalule", email = "kmkalule@gmail.com", role = c("aut", "cre"))
+Description: Probabilistic genotyping and population statistics for forensic DNA
+    mixture interpretation. Provides composable functions for quality control,
+    number-of-contributor estimation, Bayesian probabilistic genotyping via a
+    compiled Rust backend, grid-based deconvolution, likelihood-ratio reporting,
+    and Word report generation.
+License: file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports:
+    jsonlite,
+    officer,
+    flextable
+Suggests:
+    testthat (>= 3.0.0)
+SystemRequirements: Cargo (Rust's package manager), rustc >= 1.70
+Config/testthat/edition: 3
+RoxygenNote: 7.3.3

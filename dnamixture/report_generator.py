@@ -146,9 +146,12 @@ def _ratio_display(results: dict[str, Any]) -> str:
 def _ratio_proportion_display(results: dict[str, Any]) -> str:
     proportions = results.get("contributor_proportions")
     if isinstance(proportions, dict) and proportions:
-        if "major" in proportions and "minor" in proportions:
-            major = _fmt_pct(proportions.get("major"), scale=100.0)
-            minor = _fmt_pct(proportions.get("minor"), scale=100.0)
+        # Keys may be "Major"/"Minor" (deterministic ratio) or "C1"/"C2" (PG
+        # weights); match major/minor case-insensitively before falling back.
+        lower_map = {str(label).strip().lower(): value for label, value in proportions.items()}
+        if "major" in lower_map and "minor" in lower_map:
+            major = _fmt_pct(lower_map.get("major"), scale=100.0)
+            minor = _fmt_pct(lower_map.get("minor"), scale=100.0)
             if major != "N/A" and minor != "N/A":
                 return f"{major} / {minor}"
         formatted = [
@@ -261,6 +264,31 @@ def _deconvolution_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
 def _contributor_stats(results: dict[str, Any]) -> list[dict[str, Any]]:
     stats = results.get("contributor_stats")
     return stats if isinstance(stats, list) else []
+
+
+def _deterministic_deconvolution_rows(results: dict[str, Any]) -> list[list[str]]:
+    """Table rows for the coverage-based deterministic deconvolution, if present."""
+    decon = results.get("deconvolution")
+    if not isinstance(decon, dict):
+        return []
+    deterministic = decon.get("deterministic")
+    if not isinstance(deterministic, dict) or not deterministic.get("available"):
+        return []
+    rows = []
+    for row in deterministic.get("per_locus") or []:
+        if not isinstance(row, dict):
+            continue
+        rows.append(
+            [
+                row.get("Locus", "N/A"),
+                ", ".join(str(a) for a in (row.get("major_alleles") or [])) or "—",
+                ", ".join(str(a) for a in (row.get("minor_alleles") or [])) or "—",
+                _fmt_pct(row.get("attributed_minor_share"), scale=100.0),
+                _fmt_pct(row.get("mean_confidence"), scale=100.0),
+                _fmt_pct(row.get("consistency_with_mixture"), scale=100.0),
+            ]
+        )
+    return rows
 
 
 def _contributor_deconvolution_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
@@ -450,8 +478,12 @@ def _integrated_conclusion(results: dict[str, Any]) -> list[str]:
                 f"C{i + 1} {_fmt_pct(weight, scale=100.0)}"
                 for i, weight in enumerate(weights)
             )
+            def _weight_or_neg_inf(weight):
+                value = _coerce_float(weight)
+                return value if value is not None else float("-inf")
+
             max_weight = max(
-                ((idx, _coerce_float(weight) or float("-inf")) for idx, weight in enumerate(weights)),
+                ((idx, _weight_or_neg_inf(weight)) for idx, weight in enumerate(weights)),
                 key=lambda item: item[1],
             )
             parts.append(f"mean contributor weights were {weight_text}")
@@ -536,6 +568,25 @@ def _integrated_conclusion(results: dict[str, Any]) -> list[str]:
     return conclusion
 
 
+def _convergence_verdict(pg: dict[str, Any]) -> str:
+    if not pg.get("enabled"):
+        return "N/A"
+    conv = pg.get("convergence") or {}
+    verdict = conv.get("converged")
+    if verdict is True:
+        return "Yes"
+    if verdict is False:
+        return "No (increase iterations/chains)"
+    return "Single chain (R-hat unavailable)"
+
+
+def _convergence_field(pg: dict[str, Any], key: str) -> str:
+    if not pg.get("enabled"):
+        return "N/A"
+    value = (pg.get("convergence") or {}).get(key)
+    return _fmt_num(value) if value is not None else "N/A"
+
+
 def _analysis_parameter_rows(results: dict[str, Any]) -> list[list[str]]:
     params = results.get("analysis_parameters") or {}
     files = params.get("files") or {}
@@ -573,7 +624,12 @@ def _analysis_parameter_rows(results: dict[str, Any]) -> list[list[str]]:
         ["Enhanced PG burn-in", pg.get("burn_in") if pg.get("enabled") else "N/A"],
         ["Enhanced PG thin", pg.get("thin") if pg.get("enabled") else "N/A"],
         ["Enhanced PG seed", pg.get("seed") if pg.get("enabled") else "N/A"],
+        ["Enhanced PG chains", pg.get("chains") if pg.get("enabled") else "N/A"],
+        ["MCMC converged", _convergence_verdict(pg)],
+        ["MCMC max R-hat", _convergence_field(pg, "max_rhat")],
+        ["MCMC min ESS", _convergence_field(pg, "min_ess")],
         ["Grid PG executed", _fmt_bool(grid.get("enabled"))],
+        ["Grid PG adaptively refined", _fmt_bool(grid.get("refined")) if grid.get("enabled") else "N/A"],
         ["Grid PG kappa", _fmt_num(grid.get("kappa")) if grid.get("enabled") else "N/A"],
         ["Grid rho grid", _fmt_list(grid.get("rho_grid")) if grid.get("enabled") else "N/A"],
         ["Grid d grid", _fmt_list(grid.get("d_grid")) if grid.get("enabled") else "N/A"],
@@ -603,6 +659,105 @@ def _analysis_parameter_rows(results: dict[str, Any]) -> list[list[str]]:
             rows.append(["Enhanced PG auto-K source", model_selection.get("candidate_source")])
 
     return rows
+
+
+def _advanced_interpretation_blocks(
+    results: dict[str, Any],
+    styles,
+    make_table_fn,
+    paragraph_cls,
+    spacer_cls,
+    long_table_cls,
+    table_style_cls,
+    colors,
+    mm,
+) -> list:
+    """Build the 'Advanced Mixture Interpretation' report flowables."""
+    advanced = results.get("advanced_interpretation")
+    if not isinstance(advanced, dict) or not advanced.get("available"):
+        return []
+
+    blocks: list = [paragraph_cls("Advanced Mixture Interpretation", styles["SectionTitle"])]
+
+    for point in advanced.get("headline") or []:
+        if point:
+            blocks.append(paragraph_cls(escape(str(point)), styles["BodyCompact"]))
+
+    noc = advanced.get("number_of_contributors") or {}
+    proportions = advanced.get("mixture_proportions") or {}
+    complexity = advanced.get("complexity") or {}
+    degradation = advanced.get("degradation") or {}
+    spread = proportions.get("spread") or {}
+
+    metric_rows = [
+        ["Estimated minimum contributors (MAC)", _fmt_num(noc.get("estimated_min_contributors"))],
+        ["Maximum alleles at a single locus", _fmt_num(noc.get("max_alleles_at_a_locus"))],
+        ["NOC confidence", noc.get("confidence") or "N/A"],
+        ["Total allele count", _fmt_num(noc.get("total_allele_count"))],
+        ["Mean alleles per locus", _fmt_num(noc.get("mean_alleles_per_locus"))],
+        ["Mixture ratio (major:minor)", proportions.get("ratio_display") or "N/A"],
+        ["Minor contributor proportion", _fmt_pct(proportions.get("minor_proportion"), scale=100.0)],
+        ["Minor proportion spread (5/50/95%)",
+         f"{_fmt_pct(spread.get('q05'), 100.0)} / {_fmt_pct(spread.get('q50'), 100.0)} / {_fmt_pct(spread.get('q95'), 100.0)}"],
+        ["Mixture complexity", complexity.get("complexity_label") or "N/A"],
+        ["Complexity index (0-1)", _fmt_num(complexity.get("complexity_index"))],
+        ["Multi-allelic loci fraction", _fmt_pct(complexity.get("multi_allelic_fraction"), scale=100.0)],
+        ["Mean expected heterozygosity", _fmt_num(complexity.get("mean_expected_heterozygosity"))],
+        ["Combined probability of exclusion (RMNE)", _fmt_num(complexity.get("combined_probability_of_exclusion"))],
+    ]
+    if isinstance(degradation, dict) and degradation.get("available"):
+        metric_rows.extend(
+            [
+                ["Degradation level", degradation.get("degradation_level") or "N/A"],
+                ["Degradation slope (log-cov/bp)", _fmt_num(degradation.get("slope"))],
+                ["Size-coverage correlation", _fmt_num(degradation.get("correlation"))],
+                ["Signal retention per 100 bp", _fmt_pct(degradation.get("retention_per_100bp"), scale=100.0)],
+            ]
+        )
+
+    blocks.append(
+        make_table_fn(
+            ["Interpretation Metric", "Value"],
+            metric_rows,
+            long_table_cls,
+            table_style_cls,
+            colors,
+            col_widths=[88 * mm, 80 * mm],
+        )
+    )
+    blocks.append(spacer_cls(1, 8))
+
+    diagnostics = (advanced.get("locus_diagnostics") or {}).get("rows") or []
+    diag_rows = []
+    for row in diagnostics:
+        if not isinstance(row, dict):
+            continue
+        flags = row.get("flags") or []
+        diag_rows.append(
+            [
+                row.get("Locus", "N/A"),
+                _fmt_num(row.get("alleles")),
+                _fmt_num(row.get("total_coverage")),
+                _fmt_pct(row.get("peak_height_ratio"), scale=100.0) if row.get("peak_height_ratio") is not None else "N/A",
+                _fmt_pct(row.get("max_back_stutter_ratio"), scale=100.0) if row.get("max_back_stutter_ratio") is not None else "N/A",
+                ", ".join(str(f).replace("_", " ") for f in flags) if flags else "ok",
+            ]
+        )
+    if diag_rows:
+        blocks.append(paragraph_cls("Per-Locus Quality Diagnostics", styles["SectionTitle"]))
+        blocks.append(
+            make_table_fn(
+                ["Locus", "Alleles", "Total Cov.", "Peak Height Ratio", "Max Stutter", "Flags"],
+                diag_rows,
+                long_table_cls,
+                table_style_cls,
+                colors,
+                col_widths=[26 * mm, 18 * mm, 24 * mm, 32 * mm, 24 * mm, 44 * mm],
+            )
+        )
+        blocks.append(spacer_cls(1, 8))
+
+    return blocks
 
 
 def _method_basis_text() -> str:
@@ -1130,6 +1285,42 @@ def generate_report(results: dict):
         story.append(Paragraph(escape(paragraph), styles["BodyCompact"]))
 
     story.extend(
+        _advanced_interpretation_blocks(
+            results,
+            styles,
+            _make_table,
+            Paragraph,
+            Spacer,
+            LongTable,
+            TableStyle,
+            colors,
+            mm,
+        )
+    )
+
+    case_metadata = results.get("case_metadata") or {}
+    if isinstance(case_metadata, dict):
+        case_rows = [
+            [str(key), str(value)]
+            for key, value in case_metadata.items()
+            if value is not None and str(value).strip()
+        ]
+        if case_rows:
+            story.extend(
+                [
+                    Paragraph("Case Information", styles["SectionTitle"]),
+                    _make_table(
+                        ["Field", "Value"],
+                        case_rows,
+                        LongTable,
+                        TableStyle,
+                        colors,
+                        col_widths=[56 * mm, 112 * mm],
+                    ),
+                ]
+            )
+
+    story.extend(
         [
             Paragraph("Methodological Basis", styles["SectionTitle"]),
             Paragraph(escape(_method_basis_text()), styles["BodyCompact"]),
@@ -1404,9 +1595,32 @@ def generate_report(results: dict):
 
     deconv_rows = _deconvolution_rows(results)
     contributor_deconv_rows = _contributor_deconvolution_rows(results)
-    if contributor_deconv_rows or deconv_rows:
+    deterministic_rows = _deterministic_deconvolution_rows(results)
+    if contributor_deconv_rows or deconv_rows or deterministic_rows:
         story.append(PageBreak())
         story.append(Paragraph("Deconvolution Table", styles["SectionTitle"]))
+        if deterministic_rows:
+            decon = (results.get("deconvolution") or {}).get("deterministic") or {}
+            story.append(
+                Paragraph(
+                    escape(
+                        "Deterministic coverage-based contributor attribution "
+                        f"(assumed minor proportion {_fmt_pct(decon.get('assumed_minor_proportion'), 100.0)})."
+                    ),
+                    styles["BodyCompact"],
+                )
+            )
+            story.append(
+                _make_table(
+                    ["Locus", "Major Alleles", "Minor Alleles", "Minor Share", "Confidence", "Mixture Agreement"],
+                    deterministic_rows,
+                    LongTable,
+                    TableStyle,
+                    colors,
+                    col_widths=[26 * mm, 40 * mm, 40 * mm, 22 * mm, 22 * mm, 26 * mm],
+                )
+            )
+            story.append(Spacer(1, 8))
         if contributor_deconv_rows:
             contributor_labels = _contributor_labels(contributor_deconv_rows)
 

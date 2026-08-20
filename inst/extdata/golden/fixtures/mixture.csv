@@ -1,0 +1,17 @@
+#Type,Locus,Allele,QC Flag,Proportion,Coverage
+Mixture,D3S1358,15,Pass,70,1400
+Mixture,D3S1358,16,Pass,30,600
+Mixture,vWA,17,Pass,68,1360
+Mixture,vWA,18,Pass,32,640
+Mixture,FGA,22,Pass,71,1420
+Mixture,FGA,24,Pass,29,580
+Mixture,D8S1179,13,Pass,66,1320
+Mixture,D8S1179,14,Pass,34,680
+Mixture,D21S11,28,Pass,72,1440
+Mixture,D21S11,30,Pass,28,560
+Mixture,D18S51,14,Pass,69,1380
+Mixture,D18S51,17,Pass,31,620
+Mixture,TH01,7,Pass,67,1340
+Mixture,TH01,9,Pass,33,660
+Mixture,D5S818,11,Pass,70,1400
+Mixture,D5S818,12,Pass,30,600

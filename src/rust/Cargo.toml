@@ -1,0 +1,32 @@
+[package]
+name = "infermix"
+version = "0.1.0"
+edition = "2021"
+authors = ["Moses Kalule"]
+description = "Rust analytical backend for the InferMix R package"
+publish = false
+
+[lib]
+name = "infermix"
+# staticlib, not cdylib: R packages link the Rust archive into the package shared
+# object via src/Makevars rather than loading a second dynamic library.
+crate-type = ["staticlib"]
+
+[dependencies]
+extendr-api = "0.7"
+serde = { version = "1.0", features = ["derive"] }
+# float_roundtrip: serde_json's default float parser is a fast path that can land
+# one ULP away from the correctly-rounded double. Measured here: R emitting the
+# faithful 17-significant-digit decimal 0.90820778999477625 was parsed back one
+# ULP high, silently corrupting ~16% of a 25,000-value sample. This feature makes
+# parsing bit-exact at roughly 2x parse cost, which is irrelevant next to the MCMC.
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+# Pinned exactly. StdRng's stream and rand_distr's Gamma/Beta algorithms are not
+# stability-guaranteed across minor versions, and a silent bump would change every
+# seeded result -- which is the one thing the golden fixtures exist to detect.
+rand = { version = "=0.8.5", features = ["std", "std_rng"] }
+rand_distr = "=0.4.3"
+statrs = "=0.18.0"
+
+[profile.release]
+panic = "abort"

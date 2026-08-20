@@ -24,7 +24,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 # ============================
 # 2. FLASK + SOCKETIO IMPORTS
 # ============================
-from flask import Flask, request, jsonify, send_file, send_from_directory, url_for
+from flask import Flask, request, jsonify, send_file, send_from_directory
 from flask_socketio import SocketIO, emit
 
 # ============================
@@ -37,7 +37,7 @@ import math
 import re
 import time
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional
+from typing import List, Optional
 from urllib.parse import urlsplit
 import numpy as np
 import pandas as pd
@@ -48,13 +48,12 @@ from werkzeug.utils import secure_filename
 # 4. INTERNAL IMPORTS
 # ============================
 from dnamixture.mixture_analysis import DNAMixtureAnalyzer, Hypotheses
+from dnamixture.advanced_interpretation import deterministic_deconvolution
 from dnamixture.frequency_utils import (
     assess_frequency_coverage,
     build_frequency_coverage_warnings,
     filter_profile_to_supported_loci,
 )
-from dnamixture.pg_engine import run_pg_enhanced
-from dnamixture.pg_grid import run_grid_pg
 from dnamixture.qc_policy import apply_summary_qc_filter
 from dnamixture.r_plot_renderer import (
     RPlotRendererError,
@@ -1095,6 +1094,57 @@ def _extend_unique_warnings(target: list[str], extra: list[str]):
         if warning and warning not in target:
             target.append(warning)
 
+
+def _pg_convergence_warnings(convergence) -> list[str]:
+    """
+    Build reviewer-facing warnings from the enhanced-PG convergence block.
+
+    Returns an empty list when PG did not run, when only one chain was requested
+    (no R-hat is computable), or when the fit met the convergence criterion.
+    """
+    if not isinstance(convergence, dict):
+        return []
+    if convergence.get("converged") is not False:
+        return []
+
+    def _fmt(value, spec: str) -> str:
+        return format(value, spec) if isinstance(value, (int, float)) else "n/a"
+
+    detail = [
+        f"max split-R-hat {_fmt(convergence.get('max_rhat'), '.3f')} "
+        f"(threshold {_fmt(convergence.get('rhat_threshold'), '.2f')})",
+        f"min ESS {_fmt(convergence.get('min_ess'), '.0f')} "
+        f"(threshold {_fmt(convergence.get('ess_threshold'), '.0f')})",
+    ]
+    warnings = [
+        "Enhanced PG MCMC did not meet the convergence criterion ("
+        + "; ".join(detail)
+        + "). Posterior summaries and any PG-derived likelihood ratio are provisional "
+          "and should not be reported without rerunning with more iterations or chains."
+    ]
+
+    lagging = sorted(
+        (
+            (name, stats)
+            for name, stats in (convergence.get("parameters") or {}).items()
+            if isinstance(stats, dict)
+            and isinstance(stats.get("ess"), (int, float))
+            and stats["ess"] < (convergence.get("ess_threshold") or 400.0)
+        ),
+        key=lambda item: item[1]["ess"],
+    )[:4]
+    if lagging:
+        warnings.append(
+            "Worst-mixing PG parameters: "
+            + ", ".join(
+                f"{name} (ESS {_fmt(stats.get('ess'), '.0f')}, "
+                f"R-hat {_fmt(stats.get('rhat'), '.3f')})"
+                for name, stats in lagging
+            )
+            + "."
+        )
+    return warnings
+
 def send_progress(
     pct: int,
     message: str = "",
@@ -1113,7 +1163,19 @@ def send_progress(
     if meta:
         payload["step_title"] = meta["title"]
         payload["step_description"] = meta["description"]
-    socketio.emit("progress", payload)
+
+    # Scope progress to the requesting client when it sends its socket id, so
+    # concurrent analyses in different tabs/users do not see interleaved
+    # updates. Fall back to a broadcast only when no sid is available.
+    room = None
+    try:
+        room = (request.form.get("sid") or "").strip() or None
+    except Exception:
+        room = None
+    if room:
+        socketio.emit("progress", payload, to=room)
+    else:
+        socketio.emit("progress", payload)
     socketio.sleep(0)
 
 ###############################################################################
@@ -1167,59 +1229,6 @@ def _parse_frequency_file(file_storage):
     if not isinstance(payload, dict):
         raise ValueError("Frequency JSON must be an object mapping loci to allele frequencies.")
     return payload
-
-def run_analysis_task(form, files):
-    try:
-        send_progress(
-            5,
-            "Initializing analysis...",
-            step="initialize",
-            detail="Preparing uploaded files and the server-side analysis state.",
-        )
-
-        mixture_file = files.get("mixture")
-        suspect_file = files.get("suspect")
-        freq_file = files.get("freqs")
-
-        mixture_df = _parse_mixture_file(mixture_file)
-        send_progress(
-            15,
-            "Mixture file loaded",
-            step="mixture_input",
-            detail="The uploaded mixture table was read and standardized successfully.",
-        )
-
-        suspect_df = None
-        if suspect_file and suspect_file.filename:
-            suspect_df = _parse_reference_file(suspect_file)
-
-        send_progress(
-            25,
-            "Reference ready",
-            step="reference_input",
-            detail="Reference comparison inputs were prepared for this run.",
-            status="completed",
-        )
-
-        # ---- your entire heavy logic goes here ----
-        # everything currently inside analyze()
-
-        send_progress(
-            100,
-            "Analysis complete!",
-            step="finalize",
-            detail="The analysis results were fully assembled and are ready for display.",
-            status="completed",
-        )
-
-    except Exception as e:
-        send_progress(
-            100,
-            f"Error: {str(e)}",
-            step="error",
-            detail=str(e),
-            status="error",
-        )        
 
 ###############################################################################
 # 5. MAIN ANALYSIS ROUTE
@@ -1432,10 +1441,14 @@ def analyze():
             if pg_enh_k not in (1, 2, 3, 4, 5, 6):
                 pg_enh_k = 2
                 pg_enh_k_choice = "2"
-        pg_enh_iters = max(50, min(_safe_int(request.form.get("pg_enh_iters", 3000), 3000), 50000))
-        pg_enh_burn = max(0, min(_safe_int(request.form.get("pg_enh_burn", 1000), 1000), max(pg_enh_iters - 1, 0)))
+        # Defaults are sized so a default run actually clears the split-R-hat gate.
+        # At 3000/1000 the sampler reported min ESS in the single digits, so every
+        # analysis came back flagged as non-converged.
+        pg_enh_iters = max(50, min(_safe_int(request.form.get("pg_enh_iters", 30000), 30000), 200000))
+        pg_enh_burn = max(0, min(_safe_int(request.form.get("pg_enh_burn", 10000), 10000), max(pg_enh_iters - 1, 0)))
         pg_enh_thin = max(1, min(_safe_int(request.form.get("pg_enh_thin", 5), 5), 1000))
         pg_enh_seed = max(0, min(_safe_int(request.form.get("pg_enh_seed", 1337), 1337), 2**32 - 1))
+        pg_enh_chains = max(1, min(_safe_int(request.form.get("pg_enh_chains", 4), 4), 8))
 
         default_grid_rho = [0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30]
         default_grid_d = [0.0, 0.05, 0.10, 0.20, 0.30, 0.40]
@@ -1474,6 +1487,7 @@ def analyze():
                     seed=pg_enh_seed,
                     suspect_profile=analysis_suspect_df,
                     auto_k_choices=None,
+                    chains=pg_enh_chains,
                 )
                 send_progress(
                     85,
@@ -1599,6 +1613,24 @@ def analyze():
         resolved_grid_delta = grid_delta if isinstance(grid_delta, list) and grid_delta else default_grid_delta
 
         # ----------------------------------------------------------------------
+        # Advanced descriptive interpretation (NOC, Mx, degradation, complexity)
+        # ----------------------------------------------------------------------
+        send_progress(
+            96,
+            "Computing advanced interpretation…",
+            step="finalize",
+            detail="Estimating contributor count, mixture proportion, degradation, and complexity metrics.",
+        )
+        try:
+            advanced_interpretation = analyzer.compute_advanced_interpretation(
+                allele_freqs=allele_freqs,
+                bp_table=bp_table,
+            )
+        except Exception as exc:
+            advanced_interpretation = {"available": False, "reason": f"Advanced interpretation failed: {exc}"}
+            analyzer.results["advanced_interpretation"] = advanced_interpretation
+
+        # ----------------------------------------------------------------------
         # Final results dictionary - FIXED STRUCTURE FOR FRONTEND
         # ----------------------------------------------------------------------
         out = analyzer.export_results()
@@ -1668,6 +1700,13 @@ def analyze():
             lr_proxy_value=basic_lr_value,
         )
 
+        # Surface MCMC non-convergence in the top-level warnings so it travels with
+        # the result into the report and any export, not only the diagnostics panel.
+        # An LR read off a non-converged chain is not a reportable figure.
+        _extend_unique_warnings(
+            warnings_list, _pg_convergence_warnings(pg_enhanced_out.get("convergence"))
+        )
+
         # Create properly structured results for frontend
         formatted_results = {
             # Top-level values the frontend expects
@@ -1692,6 +1731,12 @@ def analyze():
             "contributor_genotypes": contributor_genotypes,
             "reference_comparison": reference_comparison,
             "case_conclusion": case_conclusion,
+            "advanced_interpretation": out.get("advanced_interpretation"),
+            "estimated_min_contributors": (
+                (out.get("advanced_interpretation") or {})
+                .get("number_of_contributors", {})
+                .get("estimated_min_contributors")
+            ),
             "bayesian_model_stats": pg_enhanced_out.get("bayesian_model_stats"),
             "gamma_model_stats": pg_enhanced_out.get("gamma_model_stats"),
             "dropout_model_stats": pg_enhanced_out.get("dropout_model_stats"),
@@ -1699,6 +1744,9 @@ def analyze():
             "coverage_fit": pg_enhanced_out.get("coverage_fit"),
             "locus_fit_summary": pg_enhanced_out.get("locus_fit_summary"),
             "locus_lr_contributions": pg_enhanced_out.get("pg_lr_locus_rows"),
+            "pg_convergence": pg_enhanced_out.get("convergence"),
+            "grid_pg_summary": out.get("grid_pg_summary"),
+            "grid_pg_meta": out.get("grid_pg_meta"),
             "frequency_coverage": {
                 "input_loci": input_num_loci,
                 "supported_loci": num_loci,
@@ -1748,10 +1796,13 @@ def analyze():
                     "burn_in": pg_enh_burn,
                     "thin": pg_enh_thin,
                     "seed": pg_enh_seed,
+                    "chains": pg_enh_chains,
+                    "convergence": pg_enhanced_out.get("convergence"),
                 },
                 "grid_pg": {
                     "enabled": run_grid_pg_flag,
                     "kappa": grid_kappa,
+                    "refined": bool((out.get("grid_pg_meta") or {}).get("refined")),
                     "rho_grid": resolved_grid_rho,
                     "d_grid": resolved_grid_d,
                     "r_in_grid": resolved_grid_rin,
@@ -1974,18 +2025,74 @@ def deconvolution():
         contributor_rows = _build_contributor_deconvolution_rows(results, df)
         contributor_stats = results.get("contributor_stats") if isinstance(results, dict) else None
 
+        # Deterministic coverage-based deconvolution (works even without PG).
+        # Reuse the mixture proportion already estimated during analysis when present.
+        minor_fraction = None
+        estimated_contributors = None
+        if isinstance(results, dict):
+            advanced = results.get("advanced_interpretation") or {}
+            minor_fraction = (
+                (advanced.get("mixture_proportions") or {}).get("minor_proportion")
+            )
+            estimated_contributors = (
+                (advanced.get("number_of_contributors") or {}).get("estimated_min_contributors")
+            )
+        # The deterministic attribution is a two-person model; pass the contributor
+        # estimate so it declines rather than forcing a Major/Minor split on a K>2 mixture.
+        deterministic = deterministic_deconvolution(
+            df,
+            minor_fraction=minor_fraction,
+            estimated_contributors=estimated_contributors,
+        )
+
+        # Chart-ready payloads for client-side (Chart.js) rendering.
+        weight_chart = []
+        for row in (contributor_stats or []):
+            label = row.get("contributor")
+            weight = _safe_num(row.get("mean_weight"))
+            if label is not None and weight is not None:
+                weight_chart.append({"contributor": label, "weight": weight})
+
+        charts = {
+            "contributor_weights": weight_chart,
+            "locus_contributor_coverage": deterministic.get("chart", []),
+            "allele_ranking": [
+                {
+                    "Locus": r["Locus"],
+                    "Allele": r["Allele"],
+                    "Coverage": r["Coverage"],
+                    "Proportion": r["Proportion"],
+                    "Rank": r["Rank"],
+                }
+                for r in ranked_rows
+            ],
+        }
+
+        if contributor_rows:
+            mode = "contributor_pg"
+        elif deterministic.get("available"):
+            mode = "deterministic"
+        else:
+            mode = "ranked_alleles"
+
         out = {
-            "mode": "contributor_pg" if contributor_rows else "ranked_alleles",
+            "mode": mode,
             "summary": {
                 "loci": int(df["Locus"].nunique()),
                 "contributors": len(contributor_stats or []),
+                "deterministic_agreement": (deterministic.get("summary") or {}).get(
+                    "agreement_with_mixture_proportion"
+                ),
+                "assumed_minor_proportion": deterministic.get("assumed_minor_proportion"),
             },
             "contributor_stats": contributor_stats or [],
             "contributor_table": contributor_rows,
+            "deterministic": deterministic,
             "allele_ranking": ranked_rows,
+            "charts": charts,
         }
 
-        return jsonify({"deconvolution": out})
+        return jsonify({"deconvolution": make_json_safe(out)})
 
     except (BadRequest, UnsupportedMediaType, RequestEntityTooLarge):
         raise
@@ -2040,10 +2147,17 @@ def qc_mixture():
         return jsonify({"error": "No file uploaded"}), 400
 
     df = None
-    name = file.filename.lower()
 
     try:
-        _validate_upload_file(file, label="QC mixture", allowed_extensions=ALLOWED_TABLE_EXTENSIONS)
+        # Use the same sanitized filename the validator derives so the extension
+        # gate cannot disagree with validation on crafted filenames.
+        name = _validate_upload_file(
+            file, label="QC mixture", allowed_extensions=ALLOWED_TABLE_EXTENSIONS
+        ).lower()
+        try:
+            file.stream.seek(0)
+        except Exception:
+            pass
         if name.endswith(".csv"):
             df = pd.read_csv(file)
         elif name.endswith(".xlsx"):

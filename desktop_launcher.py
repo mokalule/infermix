@@ -11,7 +11,6 @@ import argparse
 import atexit
 import contextlib
 import os
-import signal
 import socket
 import subprocess
 import sys
@@ -160,7 +159,7 @@ def run_headless(host: str, port: int, open_browser: bool = True) -> int:
 def run_desktop_shell(host: str, port: int, open_browser: bool = True) -> int:
     try:
         import tkinter as tk
-        from tkinter import messagebox, ttk
+        from tkinter import ttk
     except Exception:
         return run_headless(host, port, open_browser=open_browser)
 

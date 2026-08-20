@@ -61,23 +61,6 @@ def _normalize_bp_table(bp_table: Optional[Dict[str, Dict[str, float]]]) -> Opti
     }
 
 
-def compute_bp_length(
-    allele: str,
-    locus: str,
-    frag_mode: str,
-    bp_table: Optional[Dict[str, Dict[str, float]]] = None,
-) -> float:
-    backend = require_rust_backend("compute_bp_length")
-    return float(
-        backend.compute_bp_length(
-            str(allele),
-            str(locus),
-            str(frag_mode),
-            _normalize_bp_table(bp_table),
-        )
-    )
-
-
 @dataclass
 class PGConfig:
     K: int = 2
@@ -90,8 +73,10 @@ class PGConfig:
     seed: int = 1337
     alpha_w: float = 1.0
 
-    a_scale: float = 2.0
-    b_scale: float = 0.1
+    # NOTE: the per-locus scale prior is derived inside the Rust backend
+    # (scale_prior_center from observed coverage); it is not configurable from
+    # Python, so no a_scale/b_scale fields are exposed here to avoid silently
+    # dropping values that would never reach the engine.
 
     a_drop: float = 2.0
     b_drop: float = 8.0
@@ -221,80 +206,3 @@ class ProbabilisticGenotyper:
         out = json.loads(self._rust_backend.run_pg_fit_json(json.dumps(payload)))
         out["compute_backend"] = self.backend_info
         return out
-
-
-def run_pg_enhanced(
-    mixture_df,
-    allele_freqs,
-    theta=0.01,
-    K=2,
-    iters=3000,
-    burn=1000,
-    thin=5,
-    frag_mode="repeat10",
-    bp_table=None,
-    seed=1337,
-    suspect_profile=None,
-):
-    cfg = PGConfig(
-        K=K,
-        iters=iters,
-        burn=burn,
-        thin=thin,
-        theta=theta,
-        seed=seed,
-        frag_mode=frag_mode,
-        bp_table=bp_table,
-    )
-
-    suspect_long = None
-    if isinstance(suspect_profile, pd.DataFrame):
-        if "Locus" not in suspect_profile.columns:
-            raise ValueError("Suspect profile must include 'Locus'")
-        if "Allele" not in suspect_profile.columns:
-            allele_cols = [c for c in suspect_profile.columns if str(c).startswith("Allele")]
-            if not allele_cols:
-                raise ValueError("Suspect profile must include 'Allele' or 'Allele*' columns")
-            suspect_profile = suspect_profile.melt(
-                id_vars=["Locus"],
-                value_vars=allele_cols,
-                value_name="Allele",
-            ).dropna(subset=["Allele"])
-
-        suspect_long = {}
-        for locus, group in suspect_profile.groupby("Locus"):
-            alleles = sorted([str(a) for a in group["Allele"].tolist()])
-            if len(alleles) == 1:
-                alleles = alleles * 2
-            elif len(alleles) > 2:
-                alleles = alleles[:2]
-            suspect_long[locus] = tuple(alleles)
-
-    pg_df = mixture_df.copy()
-    if suspect_long:
-        existing = {
-            locus: set(group["Allele"].astype(str))
-            for locus, group in pg_df.groupby("Locus")
-        }
-        added_rows = []
-        for locus, genotype in suspect_long.items():
-            for allele in sorted(set(genotype)):
-                if locus in existing and allele not in existing[locus]:
-                    row = {col: None for col in pg_df.columns}
-                    row["Locus"] = locus
-                    row["Allele"] = allele
-                    if "Coverage" in row:
-                        row["Coverage"] = 0.0
-                    if "Proportion" in row:
-                        row["Proportion"] = 0.0
-                    if "Proportion_pct" in row:
-                        row["Proportion_pct"] = 0.0
-                    if "QC Flag" in row:
-                        row["QC Flag"] = "Pass"
-                    added_rows.append(row)
-
-        if added_rows:
-            pg_df = pd.concat([pg_df, pd.DataFrame(added_rows)], ignore_index=True, sort=False)
-
-    pg = ProbabilisticGenotyper(pg_df, allele_freqs, cfg)
-    return pg.fit(suspect_long=suspect_long)

@@ -25,8 +25,20 @@ from .qc_policy import (
 from .frequency_utils import validate_frequency_coverage
 from .rust_backend import rust_backend_info
 
-# NEW: Grid PG
-from .pg_grid import run_grid_pg
+# NEW: Grid PG (with adaptive refinement + marginal posterior summaries)
+from .pg_grid import (
+    run_grid_pg,
+    refine_axis,
+    aggregate_best_value,
+    merge_grid_stages,
+    summarize_grid,
+)
+
+# NEW: advanced descriptive interpretation
+from .advanced_interpretation import compute_advanced_interpretation
+
+# NEW: multi-chain MCMC convergence diagnostics + pooling
+from .pg_diagnostics import combine_mcmc_chains
 
 __author__ = "Moses Kalule"
 
@@ -444,81 +456,24 @@ class DNAMixtureAnalyzer:
 
 
     ############################################
-    # LEGACY PG (unchanged)
-    ############################################
-    def run_pg(
-        self,
-        allele_freqs: Optional[dict],
-        K: int = 2,
-        iters: int = 3500,
-        burn: int = 1200,
-        thin: int = 5,
-        theta: float = 0.01,
-        suspect_profile: Optional[pd.DataFrame] = None,
-        auto_k_max: Optional[int] = None,
-        replicate_dfs: Optional[list[pd.DataFrame]] = None,
-    ) -> dict:
-
-        cfg = PGConfig(K=K, iters=iters, burn=burn, thin=thin, theta=theta)
-        pg_df = self._pg_input_df()
-
-        sp_long = (
-            self._suspect_long_dict(suspect_profile)
-            if isinstance(suspect_profile, pd.DataFrame)
-            else None
-        )
-        pg_df = self._augment_pg_df_with_profile_alleles(pg_df, sp_long)
-        resolved_freqs = self._validated_allele_freqs(
-            allele_freqs,
-            analysis_df=pg_df,
-            context="probabilistic genotyping",
-        )
-        pg = ProbabilisticGenotyper(pg_df, resolved_freqs, cfg)
-
-        def _fit_for_K(k_val: int):
-            pg.cfg.K = k_val
-            return pg.fit(suspect_long=sp_long)
-
-        if auto_k_max and auto_k_max >= 1:
-            best = None
-            best_bic = None
-            nobs = int(pg_df.shape[0])
-            nloci = int(pg_df["Locus"].nunique()) if "Locus" in pg_df.columns else 0
-            for kk in range(1, int(auto_k_max)+1):
-                post = _fit_for_K(kk)
-                metrics = self._pg_model_selection_metrics(post, kk, nobs, nloci)
-                bic = metrics.get("bic_proxy")
-                if best is None or (bic is not None and (best_bic is None or bic < best_bic)):
-                    best = post
-                    best_bic = bic
-            post = best
-        else:
-            post = _fit_for_K(K)
-
-        self.results.setdefault("pg", {})
-        self.results["pg"].update(post)
-        self.results["pg"]["compute_backend"] = pg.backend_info
-        self.results["freq_source"] = "uploaded_json"
-
-        return self.results["pg"]
-
-
-    ############################################
-    # NEW: ENHANCED PG (side-by-side)
+    # ENHANCED PG
     ############################################
     def run_pg_enhanced(
         self,
         allele_freqs: Optional[dict],
         theta: float = 0.01,
         K: int | str = 2,
-        iters: int = 3000,
-        burn: int = 1000,
+        # Sized to clear the split-R-hat convergence gate; shorter runs report
+        # single-digit ESS and are flagged non-converged.
+        iters: int = 30000,
+        burn: int = 10000,
         thin: int = 5,
         frag_mode: str = "repeat10",
         bp_table: Optional[Dict[str, Dict[str, float]]] = None,
         seed: int = 1337,
         suspect_profile: Optional[pd.DataFrame] = None,
         auto_k_choices: Optional[list[int]] = None,
+        chains: int = 4,
     ) -> dict:
         suspect_long = None
         if isinstance(suspect_profile, pd.DataFrame):
@@ -532,15 +487,16 @@ class DNAMixtureAnalyzer:
         )
         nobs = int(pg_df.shape[0])
         nloci = int(pg_df["Locus"].nunique()) if "Locus" in pg_df.columns else 0
+        n_chains = max(1, min(int(chains), 8))
 
-        def _fit_for_K(k_val: int) -> dict:
+        def _fit_for_K(k_val: int, seed_val: int = seed) -> dict:
             cfg = PGConfig(
                 K=int(k_val),
                 iters=iters,
                 burn=burn,
                 thin=thin,
                 theta=theta,
-                seed=seed,
+                seed=int(seed_val),
                 frag_mode=frag_mode,
                 bp_table=bp_table,
             )
@@ -643,6 +599,26 @@ class DNAMixtureAnalyzer:
                 "selected_K": fixed_k,
             }
 
+        # --------------------------------------------------------------
+        # Multi-chain pooling: run additional independent chains at the
+        # selected K (distinct seeds), then pool draws and compute split
+        # R-hat / ESS convergence diagnostics. This tightens credible
+        # intervals (precision) and flags non-convergence (specificity).
+        # The first chain reused here is the seed chain already computed.
+        # --------------------------------------------------------------
+        selected_k = int(out.get("K", 2))
+        chain_outputs = [out]
+        chain_errors = []
+        for chain_index in range(1, n_chains):
+            try:
+                chain_outputs.append(_fit_for_K(selected_k, seed + chain_index))
+            except Exception as exc:
+                chain_errors.append(f"chain {chain_index}: {exc}")
+
+        out = combine_mcmc_chains(chain_outputs)
+        if chain_errors:
+            out["convergence"]["chain_errors"] = chain_errors
+
         self.results["pg_enhanced"] = out
         self.results["pg_enhanced"]["freq_source"] = "uploaded_json"
         self.results["pg_enhanced"]["compute_backend"] = rust_backend_info()
@@ -665,6 +641,7 @@ class DNAMixtureAnalyzer:
         grid_rin=None,
         grid_delta=None,
         kappa: float = 15.0,
+        refine: bool = True,
     ):
         # Default grids
         if grid_rho is None:
@@ -689,7 +666,8 @@ class DNAMixtureAnalyzer:
         )
         locus_obs = tmp_pg.obs
 
-        grid_results = run_grid_pg(
+        # Stage 1: coarse grid.
+        coarse_results = run_grid_pg(
             locus_obs=locus_obs,
             frag_mode=frag_mode,
             bp_table=bp_table,
@@ -700,10 +678,79 @@ class DNAMixtureAnalyzer:
             kappa=kappa,
         )
 
+        grid_results = coarse_results
+        refined_stage = False
+        refined_axes = None
+
+        # Stage 2: adaptively refine around the posterior mode for higher
+        # precision, then merge with the coarse grid so global support is kept.
+        axis_inputs = {
+            "rho": grid_rho,
+            "d": grid_d,
+            "r_in": grid_rin,
+            "delta": grid_delta,
+        }
+        if refine and all(len({float(v) for v in axis_inputs[a]}) >= 2 for a in axis_inputs):
+            try:
+                fine_rho = refine_axis(grid_rho, aggregate_best_value(coarse_results, "rho"))
+                fine_d = refine_axis(grid_d, aggregate_best_value(coarse_results, "d"))
+                fine_rin = refine_axis(grid_rin, aggregate_best_value(coarse_results, "r_in"))
+                fine_delta = refine_axis(grid_delta, aggregate_best_value(coarse_results, "delta"))
+                fine_results = run_grid_pg(
+                    locus_obs=locus_obs,
+                    frag_mode=frag_mode,
+                    bp_table=bp_table,
+                    grid_rho=fine_rho,
+                    grid_d=fine_d,
+                    grid_rin=fine_rin,
+                    grid_delta=fine_delta,
+                    kappa=kappa,
+                )
+                grid_results = merge_grid_stages(coarse_results, fine_results)
+                refined_stage = True
+                refined_axes = {
+                    "rho": fine_rho,
+                    "d": fine_d,
+                    "r_in": fine_rin,
+                    "delta": fine_delta,
+                }
+            except Exception:
+                grid_results = coarse_results  # fall back to coarse on any refine error
+
         self.results["grid_pg"] = grid_results
+        self.results["grid_pg_summary"] = summarize_grid(grid_results)
+        self.results["grid_pg_meta"] = {
+            "refined": refined_stage,
+            "kappa": kappa,
+            "coarse_axes": {"rho": grid_rho, "d": grid_d, "r_in": grid_rin, "delta": grid_delta},
+            "refined_axes": refined_axes,
+        }
         self.results["grid_pg_backend"] = rust_backend_info()
         return grid_results
 
+
+    ############################################
+    # NEW: Advanced descriptive interpretation
+    ############################################
+    def compute_advanced_interpretation(
+        self,
+        allele_freqs: Optional[dict] = None,
+        bp_table: Optional[Dict[str, Dict[str, float]]] = None,
+        bp_per_repeat: float = 10.0,
+    ) -> Dict[str, Any]:
+        """
+        Run the deterministic advanced-interpretation suite (NOC, mixture
+        proportion, per-locus diagnostics, degradation, complexity, CPE) over the
+        QC-filtered mixture. Stored under results["advanced_interpretation"].
+        """
+        result = compute_advanced_interpretation(
+            self.df,
+            allele_freqs=allele_freqs,
+            bp_table=bp_table,
+            bp_per_repeat=bp_per_repeat,
+        )
+        self.results["advanced_interpretation"] = result
+        return result
 
     ############################################
     # Suspect comparison (original)

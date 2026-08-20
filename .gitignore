@@ -28,3 +28,17 @@ app/static/generated/
 *.log
 *.tmp
 *.swp
+
+# Rust build artifacts (the R package's crate lives in src/rust/)
+target/
+src/rust/target/
+src/.cargo/
+*.a
+*.rlib
+*.rmeta
+
+# R package build artifacts
+src/*.o
+*.Rcheck/
+*.tar.gz
+.Rproj.user/

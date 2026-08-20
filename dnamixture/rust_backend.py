@@ -53,11 +53,6 @@ def _load_backend() -> tuple[Optional[Any], Optional[str]]:
     return backend, None
 
 
-def rust_backend() -> Optional[Any]:
-    backend, _ = _load_backend()
-    return backend
-
-
 def require_rust_backend(*required_features: str) -> Any:
     backend, import_error = _load_backend()
     if backend is None:
